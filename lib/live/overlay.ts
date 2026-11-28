@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react'
 import type { RawDoc } from '@/lib/forum/types'
 import { archiveId, archiveRef, byEffective, isHidden, mergeDocs, str, type ArchiveRef } from '@/lib/forum/model'
-import { moderationEnabled, queryPage } from './platform'
+import { getDoc, moderationEnabled, queryPage } from './platform'
 
 const OVERLAP_MS = 10 * 60_000
 const POLL_MS = 45_000
@@ -128,11 +128,14 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
     // Platform places a start document at its value as it is now, and startAt returns it first: still
     // at the tie value proves the page continues where the last one ended. Moved (or deleted: the
     // query fails), fall back to the previous page's cursor — the block's start once the trail is empty.
+    // A "not found" error carries no proof, so a deletion is confirmed with a proven read; anything
+    // else fails the poll visibly rather than re-reading the same page forever.
     while (!page) {
       const at = trail[trail.length - 1]
-      const got = await query().catch((e) => {
-        if (at && /not found/i.test(String((e as { message?: unknown })?.message ?? e))) return null
-        throw e
+      const got = await query().catch(async (e) => {
+        if (!at || !/not found/i.test(String((e as { message?: unknown })?.message ?? e))) throw e
+        if (await getDoc(type, at) !== null) throw e
+        return null
       })
       if (got && !at) page = got
       else if (got && got.docs[0]?.id === at && value(got.docs[0]) === from) {
@@ -147,9 +150,9 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
     if (!page.full || !page.docs.length) { truncated = false; break }
     const last = value(page.docs[page.docs.length - 1])
     // A page all of one value: continue inside that tie block, parked at its value.
-    if (last === value(page.docs[0]) && page.last) {
+    if (last === value(page.docs[0])) {
       if (last !== from) trail = []
-      trail = [...trail, page.last].slice(-MAX_PAGES)
+      trail = [...trail, page.docs[page.docs.length - 1].id].slice(-MAX_PAGES)
       from = last
       continue
     }

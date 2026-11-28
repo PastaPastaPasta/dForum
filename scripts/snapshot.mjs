@@ -42,7 +42,9 @@ function readDeployment() {
 
 /** The mode the deployment record registered CONTRACT_ID with (undefined if it isn't listed). */
 function registeredMode() {
-  const record = JSON.parse(readFileSync(`contracts/deployments/${NETWORK}.json`, 'utf8'));
+  const file = `contracts/deployments/${NETWORK}.json`;
+  if (!existsSync(file)) return undefined;
+  const record = JSON.parse(readFileSync(file, 'utf8'));
   return ['team', 'network', 'none'].find((m) => record.contracts?.[m]?.contractId === CONTRACT_ID);
 }
 
@@ -155,10 +157,12 @@ async function byValue(sdk, type, field, since) {
     orderBy: [[field, 'asc']],
     limit: PAGE,
     ...(at ? { startAt: at } : {}),
-  }).catch((e) => {
-    // Deleted cursor document: no retry, fall back along the trail.
-    if (at && /not found/i.test(String(e?.message ?? e))) return null;
-    throw e;
+  }).catch(async (e) => {
+    // Deleted cursor document: no retry, fall back along the trail. The error carries no proof, so
+    // the deletion is confirmed with a proven read (a lying node then fails the run, not loops it).
+    if (!at || !/not found/i.test(String(e?.message ?? e))) throw e;
+    if ((await sdk.documents.get(CONTRACT_ID, type, at)) != null) throw e;
+    return null;
   }));
   for (;;) {
     // Platform places a start document at its value as it is now, and startAt returns it first: still
@@ -179,17 +183,13 @@ async function byValue(sdk, type, field, since) {
       trail.pop();
     }
     const docs = [];
-    let lastKey;
-    for (const [key, doc] of entries) {
-      lastKey = String(key);
-      if (doc) docs.push(toRaw(doc));
-    }
+    for (const [, doc] of entries) if (doc) docs.push(toRaw(doc));
     for (const d of docs) seen.set(d.id, d);
     if (!full || !docs.length) break;
     const last = valueOf(docs[docs.length - 1]);
     if (last === valueOf(docs[0])) {
       if (last !== from) trail = [];
-      trail = [...trail, lastKey].slice(-10);
+      trail = [...trail, docs[docs.length - 1].id].slice(-10);
       from = last;
       continue;
     }

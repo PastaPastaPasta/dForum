@@ -6,7 +6,7 @@ import { deltaChanges, newPosts } from '@/lib/forum/live-merge'
 const SNAP = 1_000_000_000
 const doc = (id: string, ownerId: string, createdAt: number, p: Record<string, unknown>): RawDoc =>
   ({ id, ownerId, revision: 1, createdAt, updatedAt: createdAt, p })
-const store: { posts: RawDoc[]; threads: RawDoc[]; moderated?: boolean; getDocFails?: boolean; lagging?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string; startAt?: string }) => boolean; lagBelow?: number; onQuery?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string; startAt?: string }) => void; queries?: string[] } = { posts: [], threads: [] }
+const store: { posts: RawDoc[]; threads: RawDoc[]; moderated?: boolean; getDocFails?: boolean; lieNotFound?: boolean; lagging?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string; startAt?: string }) => boolean; lagBelow?: number; onQuery?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string; startAt?: string }) => void; queries?: string[] } = { posts: [], threads: [] }
 
 vi.mock('@/lib/live/platform', () => ({
   moderationEnabled: async () => store.moderated ?? true,
@@ -28,11 +28,13 @@ vi.mock('@/lib/live/platform', () => ({
     const key = opts.orderBy?.[0]?.[0]
     docs = [...docs].sort((a, b) => (key === '$updatedAt' ? a.updatedAt - b.updatedAt : key === '$createdAt' ? a.createdAt - b.createdAt : 0) || (a.id < b.id ? -1 : 1))
     const start = opts.startAfter ?? opts.startAt
+    if (start && store.lieNotFound) throw new Error('start document not found error')
     if (start) {
-      // As drive does: the start document must exist now, and is placed at its current value.
+      // As drive does: the start document must exist now, and is placed at its current value; one
+      // outside the range starts the page at the range's start.
+      if (!(type === 'post' ? store.posts : store.threads).some((d) => d.id === start)) throw new Error('StartDocumentNotFound: start document not found')
       const at = docs.findIndex((d) => d.id === start)
-      if (at < 0) throw new Error('StartDocumentNotFound: start document not found')
-      docs = docs.slice(opts.startAt ? at : at + 1)
+      if (at >= 0) docs = docs.slice(opts.startAt ? at : at + 1)
     }
     if (store.lagging?.(type, opts)) docs = docs.filter((d) => d.updatedAt < (store.lagBelow ?? Infinity))
     const limit = opts.limit ?? 100
@@ -125,7 +127,7 @@ describe('overlay archive detection', () => {
 })
 
 describe('overlay tie blocks', () => {
-  beforeEach(() => { vi.resetModules(); store.posts = []; store.threads = []; store.onQuery = undefined; store.moderated = undefined; store.queries = undefined; store.getDocFails = undefined; store.lagging = undefined; store.lagBelow = undefined
+  beforeEach(() => { vi.resetModules(); store.posts = []; store.threads = []; store.onQuery = undefined; store.moderated = undefined; store.queries = undefined; store.getDocFails = undefined; store.lieNotFound = undefined; store.lagging = undefined; store.lagBelow = undefined
     ;(globalThis as { window?: unknown }).window = {}
     ;(globalThis as { document?: unknown }).document = { visibilityState: 'hidden', addEventListener() {} }
   })
@@ -292,6 +294,21 @@ describe('overlay tie blocks', () => {
     const state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
     expect(state.posts.some((p) => p.id === 'ZNEW')).toBe(true)
     expect(state.truncated).toBe(false)
+  })
+  it('fails visibly, instead of re-reading forever, when a node lies that the cursor is gone', async () => {
+    block()
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    await overlay.refreshLive()
+    store.lieNotFound = true
+    for (let i = 0; i < 3; i++) await overlay.refreshLive()
+    expect((hook.get?.() as { status: string }).status).toBe('offline')
+    store.lieNotFound = false
+    for (let i = 0; i < 3; i++) await overlay.refreshLive()
+    const state = hook.get?.() as { posts: RawDoc[]; status: string; truncated: boolean }
+    expect(state.status).toBe('live')
+    expect(state.posts.filter((p) => p.id.startsWith('K'))).toHaveLength(1500)
   })
   it('fills in the newest block after a lagging node answered part of it short', async () => {
     store.threads.push(doc('TIP', 'bob', SNAP + 1, { forumId: 'F', title: 'tip' }))
