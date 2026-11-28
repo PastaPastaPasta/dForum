@@ -75,7 +75,7 @@ export function HomeSidebar({ site, names, ctx }: { site: SiteFile; names: Recor
         {site.tags.length > 0 && (
           <section aria-labelledby="tags-h" className="px-1">
             <h2 id="tags-h" className="mb-2 text-sm font-semibold">Tags</h2>
-            <ul className="flex flex-wrap gap-1.5">
+            <ul className="flex flex-wrap gap-2">
               {site.tags.slice(0, 20).map((t) => (
                 <li key={t.tag}><Link href={`/tags/${t.tag}/`} className="chip tap bg-sheet ring-1 ring-rule">{t.tag}</Link></li>
               ))}

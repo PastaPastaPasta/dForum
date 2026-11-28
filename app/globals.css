@@ -96,6 +96,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 /* The navy chrome uses the dark palette whatever the theme, so content placed on it (the masthead
    announcement, the account menu) stays readable; the focus ring switches to Dash blue. */
 .night {
+  color-scheme: dark;
   --paper: 7 17 36; --sheet: 13 28 56; --sunk: 19 37 70; --rule: 33 55 95;
   --ink: 231 238 248; --ink-2: 150 169 200; --dash: 92 186 255; --field: 92 114 154;
 }
@@ -146,7 +147,9 @@ input::placeholder, textarea::placeholder { color: rgb(var(--ink-2)); opacity: 1
      from an invisible box, so their drawn size and the layout stay the same. */
   @media (pointer: coarse) {
     .tap, .tap-y { position: relative; }
-    .tap::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 2.5rem); height: max(100%, 2.5rem); transform: translate(-50%, -50%); }
+    /* A primary link sits above neighbouring hit boxes. */
+    .tap-top { position: relative; z-index: 1; }
+    .tap::after { content: ''; position: absolute; inset: -0.5rem -0.125rem; }
     .tap-y::after { content: ''; position: absolute; inset: -0.6rem 0; }
   }
 }

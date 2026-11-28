@@ -129,13 +129,17 @@ export async function getRoster(force = false): Promise<Roster | null> {
  * moderator, the cached nonce is used up and the write is refused. A stale nonce can also mean an
  * earlier send of this same write landed, so that is checked first; otherwise the nonce is reloaded
  * and the write sent once more. Warnings add up, so warnUser is left out. */
-async function withNonceRefresh(moderator: ModerationIdentity, write: () => Promise<unknown>, landed: () => Promise<boolean>): Promise<void> {
+async function withNonceRefresh(moderator: ModerationIdentity, write: () => Promise<unknown>, landed: (since: number) => Promise<boolean>): Promise<void> {
+  const since = Date.now() - 60_000
   try {
     await write()
   } catch (e) {
     if (!STALE_NONCE.test(String((e as { message?: unknown })?.message ?? e))) throw e
-    await new Promise((r) => setTimeout(r, 1500))
-    if (await landed().catch(() => false)) return
+    // A lagging node may not show a write that landed yet: look a few times before resending.
+    for (let i = 0; i < 3; i++) {
+      await new Promise((r) => setTimeout(r, 2000))
+      if (await landed(since).catch(() => false)) return
+    }
     try {
       const [sdk, { Identifier }] = await Promise.all([getSdk(), import('@dashevo/evo-sdk')])
       await sdk.wasm.refreshIdentityNonce(Identifier.fromBase58(moderator.identityId))
@@ -146,11 +150,12 @@ async function withNonceRefresh(moderator: ModerationIdentity, write: () => Prom
   }
 }
 
-/** The document holds `fields` (or, without them, is gone). */
-async function documentIs(type: string, id: string, fields?: Record<string, unknown>): Promise<boolean> {
+/** The document is gone, or this moderator changed it since `since` and it holds `fields`. */
+async function documentIs(type: string, id: string, moderatorId: string, since: number, fields?: Record<string, unknown>): Promise<boolean> {
   const doc = await getDoc(type, id)
   if (!fields) return !doc
-  return !!doc && Object.entries(fields).every(([k, v]) => (doc.p[k] ?? null) === (v ?? null))
+  return !!doc && doc.moderatedBy === moderatorId && (doc.moderatedAt ?? 0) >= since
+    && Object.entries(fields).every(([k, v]) => (doc.p[k] ?? null) === (v ?? null))
 }
 
 async function statusIs(identityId: string, check: (s: Awaited<ReturnType<typeof moderationStatus>>) => boolean): Promise<boolean> {
@@ -174,7 +179,7 @@ export async function changeDocumentFields(
     fields,
     signer: moderator.signer,
     reason: reasonText ? { text: reasonText } : undefined,
-  }), () => documentIs(documentTypeName, documentId, fields))
+  }), (since) => documentIs(documentTypeName, documentId, moderator.identityId, since, fields))
 }
 
 /** Moderator-delete a document on the contract (thread, post, report, profile). */
@@ -192,7 +197,7 @@ export async function deleteDocument(
     documentId,
     signer: moderator.signer,
     reason: reasonText ? { text: reasonText } : undefined,
-  }), () => documentIs(documentTypeName, documentId))
+  }), (since) => documentIs(documentTypeName, documentId, moderator.identityId, since))
 }
 
 /** Ban an identity on the contract. */
@@ -215,7 +220,7 @@ export async function unbanUser(moderator: ModerationIdentity, targetIdentityId:
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
-  }), () => statusIs(targetIdentityId, (st) => !st.banned))
+  }), () => statusIs(targetIdentityId, (st) => st.lists.includes('banlist') && !st.banned))
 }
 
 /** Suspend an identity until a block time (ms). */
@@ -233,7 +238,7 @@ export async function suspendUser(
     signer: moderator.signer,
     until: untilMs,
     reason: { text: reasonText },
-  }), () => statusIs(targetIdentityId, (st) => st.suspendedUntil !== undefined))
+  }), () => statusIs(targetIdentityId, (st) => st.suspendedUntil === untilMs))
 }
 
 /** Remove an identity from the suspension list. */
@@ -244,7 +249,7 @@ export async function unsuspendUser(moderator: ModerationIdentity, targetIdentit
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
-  }), () => statusIs(targetIdentityId, (st) => st.suspendedUntil === undefined))
+  }), () => statusIs(targetIdentityId, (st) => st.lists.includes('suspensions') && st.suspendedUntil === undefined))
 }
 
 /** Warn an identity (adds a warning; bars nothing). */
@@ -267,7 +272,7 @@ export async function clearWarnings(moderator: ModerationIdentity, targetIdentit
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
-  }), () => statusIs(targetIdentityId, (st) => !st.warnings?.length))
+  }), () => statusIs(targetIdentityId, (st) => st.lists.includes('warnings') && !st.warnings?.length))
 }
 
 /** Fetch a status page for an identity on the contract. */

@@ -6,6 +6,7 @@
  *
  * Writes evidence screenshots to E2E_SHOTS (default /work/tmp/shots/e2e) and a JSON summary.
  */
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { chromium } from '/work/scratch/dforum-tools/node_modules/playwright-core/index.mjs'
 import { CDP, SITE, log, login } from './helpers.mjs'
@@ -362,6 +363,10 @@ try {
     return { checked: 'all pages visited in this run' }
   })
 } finally {
+  // A run that failed before its cleanup step still takes its test thread off the home page.
+  if (threadId && !result.steps.some((s) => s.ok && s.label.startsWith('carol hides the test thread'))) {
+    try { execFileSync('node', ['scripts/moderate.mjs', 'hide', 'thread', threadId, '--reason', 'testnet e2e run'], { stdio: 'inherit', timeout: 180_000 }) } catch (e) { log('cleanup hide failed', String(e?.message ?? e).slice(0, 200)) }
+  }
   result.threadId = threadId
   result.spamThreadId = spamThreadId
   writeFileSync(`${SHOTS}/result.json`, JSON.stringify(result, null, 2))

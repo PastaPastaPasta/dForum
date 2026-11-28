@@ -108,7 +108,7 @@ function ForumRow({ forum, subs, nameOf, unread }: { forum: ForumView; subs: For
         </p>
         {forum.description && <p className="mt-0.5 text-sm text-ink-2 line-clamp-2">{forum.description}</p>}
         {subs.length > 0 && (
-          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-2 text-sm">
             {subs.map((s) => <Link key={s.id} href={`/f/${s.slug}/`} className={`tap hover:text-dash ${unread(s) ? 'font-semibold text-ink' : 'text-ink-2'}`}>{s.title}</Link>)}
           </p>
         )}
