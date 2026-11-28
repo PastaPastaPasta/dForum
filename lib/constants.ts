@@ -22,19 +22,11 @@ export const CONTRACT_ID =
   record?.contracts?.network?.contractId ||
   ''
 
+/** The moderation mode this contract was registered with, per the deployment record (undefined for
+ * a contract the record doesn't list). */
+export const CONTRACT_MODE = (['team', 'network', 'none'] as const).find((m) => record?.contracts?.[m]?.contractId === CONTRACT_ID)
+
 /** localStorage/sessionStorage scope — namespaces this app's keys by name.
  * Every same-origin page can read sessionStorage, so the host gate (lib/host.ts)
  * is what protects the key material, not this prefix. */
 export const STORAGE_KEY_PREFIX = process.env.NEXT_PUBLIC_STORAGE_SCOPE || 'dforum'
-
-/** App chrome + content limits mirrored from contracts/build.mjs. */
-export const LIMITS = {
-  title: 150,
-  body: 4000,
-  bodyMaxBytes: 5120,
-  bio: 1000,
-  displayName: 40,
-  signature: 300,
-  website: 200,
-  maxTags: 5,
-} as const
