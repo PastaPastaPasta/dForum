@@ -14,7 +14,7 @@ export function HomeMasthead({ name, tagline, announcement, stats, snapshotAt }:
 }) {
   const live = useLive(snapshotAt)
   return (
-    <section aria-labelledby="site-title" className="night bleed -mt-6 mb-9 bg-night pb-8 pt-7 text-night-ink [--bleed:rgb(var(--night))] sm:pb-11 sm:pt-10">
+    <section aria-labelledby="site-title" className="night bleed -mt-6 mb-9 pb-8 pt-7 text-night-ink [--bleed:rgb(var(--night))] sm:pb-11 sm:pt-10">
       <div className="grid gap-5 sm:gap-7 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-end">
         <div className="min-w-0">
           <h1 id="site-title" className="display text-[2.6rem] leading-[0.95] sm:text-[3.6rem]">{name}</h1>

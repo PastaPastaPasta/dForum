@@ -291,7 +291,7 @@ export function ThreadPage(props: ThreadPageProps) {
           </h1>
         )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-2" data-pagefind-ignore>
-          {thread.p.sticky === true && <span className="inline-flex items-center gap-1 rounded-full bg-brand/15 px-2.5 text-xs font-semibold leading-6 text-dash"><Pin aria-hidden className="h-3.5 w-3.5" />Pinned</span>}
+          {thread.p.sticky === true && <span className="inline-flex items-center gap-1 rounded-full bg-brand/15 px-2.5 text-xs font-semibold leading-6 text-ink"><Pin aria-hidden className="h-3.5 w-3.5 text-dash" />Pinned</span>}
           {locked && <span className="inline-flex items-center gap-1 rounded-full bg-sunk px-2.5 text-xs font-semibold leading-6 text-ink-2"><Lock aria-hidden className="h-3.5 w-3.5" />Locked</span>}
           <span>Started by {starter}, <Time at={effectiveAt(thread, archive)} /></span>
           <span className="tabnum">{replies.toLocaleString('en-US')} {replies === 1 ? 'reply' : 'replies'}</span>

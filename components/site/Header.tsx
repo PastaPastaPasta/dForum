@@ -67,7 +67,7 @@ export function Header({ siteName }: { siteName: string }) {
         <button type="button" className="btn-night lg:hidden" aria-label={mobile ? 'Close menu' : 'Open menu'} aria-expanded={mobile} onClick={() => setMobile((m) => !m)}>
           {mobile ? <X aria-hidden className="h-5 w-5" /> : <Menu aria-hidden className="h-5 w-5" />}
         </button>
-        <Link href="/" className="flex min-w-0 shrink items-center gap-2.5" aria-label={`${siteName} home`}>
+        <Link href="/" className="flex min-w-0 shrink items-center gap-2.5 self-stretch" aria-label={`${siteName} home`}>
           <svg aria-hidden viewBox="0 0 32 22" className="h-5 w-auto shrink-0 fill-brand"><path d="M6.2 0h14.4c6 0 9.6 3.9 8.4 9.4l-.9 3.9C27 18.8 22.6 22 17.6 22H.6l1.5-6.4h14c1.8 0 3-.9 3.4-2.5l.8-3.6c.4-1.7-.5-2.7-2.3-2.7H4.7z M2.6 8.2h11.1l-1.2 5.2H1.4z" /></svg>
           <span className="display truncate text-[1.3rem] leading-none text-night-ink">{siteName}</span>
         </Link>
@@ -127,7 +127,7 @@ export function Header({ siteName }: { siteName: string }) {
             <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined} className="block rounded-lg px-2 py-2.5 text-sm font-medium text-night-ink-2 hover:bg-white/10 hover:text-night-ink aria-[current=page]:bg-white/10 aria-[current=page]:text-night-ink">{n.label}</Link>
           ))}
           {session && <Link href="/new/" className="block rounded-lg px-2 py-2.5 text-sm font-medium text-brand hover:bg-white/10">New thread</Link>}
-          <div className="mt-1 flex items-center justify-between border-t border-white/10 pt-2 text-sm text-night-ink-2 sm:hidden">Theme<ThemeToggle className="btn-night" /></div>
+          <div className="mt-1 flex items-center justify-between border-t border-white/10 pl-2 pt-2 text-sm text-night-ink-2 sm:hidden">Theme<ThemeToggle className="btn-night" /></div>
         </nav>
       )}
     </header>

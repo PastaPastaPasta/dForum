@@ -34,7 +34,7 @@ export function ThreadList({ threads, nameOf, showForum, forumTitle, emptyText =
             <Avatar seed={t.ownerId + (t.archiveAuthor ?? '')} name={author} size={40} archive={!!t.archiveAuthor} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-2">
-                {t.sticky && <span className="inline-flex items-center gap-1 rounded-full bg-brand/15 px-2 text-xs font-semibold leading-5 text-dash"><Pin aria-hidden className="h-3 w-3" />Pinned</span>}
+                {t.sticky && <span className="inline-flex items-center gap-1 rounded-full bg-brand/15 px-2 text-xs font-semibold leading-5 text-ink"><Pin aria-hidden className="h-3 w-3 text-dash" />Pinned</span>}
                 {t.locked && <span className="inline-flex items-center gap-1 rounded-full bg-sunk px-2 text-xs font-semibold leading-5 text-ink-2"><Lock aria-hidden className="h-3 w-3" />Locked</span>}
                 <Link prefetch={false} href={`/t/${t.id}/`} className={`tap-top text-[1.02rem] leading-snug hover:text-dash ${unread ? 'font-bold' : 'font-semibold'}`}>{t.title}</Link>
                 {unread && <Link prefetch={false} href={lastHref} className="tap rounded-full bg-brand px-2 text-xs font-semibold leading-5 text-brand-ink">New</Link>}
