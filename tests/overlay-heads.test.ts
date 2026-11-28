@@ -36,6 +36,7 @@ vi.mock('@/lib/live/platform', () => ({
     }
     if (store.lagging?.(type, opts)) docs = docs.filter((d) => d.updatedAt < (store.lagBelow ?? Infinity))
     const limit = opts.limit ?? 100
+    if (limit > 100) throw new Error(`query invalid limit error: limit ${limit} greater than max limit 100`)
     const page = docs.slice(0, limit)
     return { docs: page, last: page[page.length - 1]?.id, full: page.length >= limit }
   },

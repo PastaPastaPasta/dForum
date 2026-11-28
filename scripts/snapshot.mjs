@@ -153,7 +153,7 @@ async function byValue(sdk, type, field, since) {
     documentTypeName: type,
     where: [[field, '>=', from]],
     orderBy: [[field, 'asc']],
-    limit: at ? PAGE + 1 : PAGE,
+    limit: PAGE,
     ...(at ? { startAt: at } : {}),
   }).catch((e) => {
     // Deleted cursor document: no retry, fall back along the trail.
@@ -173,7 +173,7 @@ async function byValue(sdk, type, field, since) {
       const head = res && [...res.entries()][0];
       if (head && String(head[0]) === at && head[1] && valueOf(toRaw(head[1])) === from) {
         entries = [...res.entries()].slice(1);
-        full = res.size >= PAGE + 1;
+        full = res.size >= PAGE;
         break;
       }
       trail.pop();

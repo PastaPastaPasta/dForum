@@ -101,6 +101,7 @@ async function archiveSettings(): Promise<ArchiveRef> {
 
 const STEP_OVERLAP_MS = 2 * 60_000
 const MAX_PAGES = 10
+// Platform's maximum; a page resumed with startAt spends one slot on the cursor document.
 const PAGE = 100
 
 async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
@@ -116,7 +117,7 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
   let trail = prev?.capped || prev?.settled ? [...(prev.after ?? [])] : []
   const query = () => {
     const at = trail[trail.length - 1]
-    return queryPage(type, { where: [[field, '>=', from]], orderBy: [[field, 'asc']], limit: at ? PAGE + 1 : PAGE, startAt: at })
+    return queryPage(type, { where: [[field, '>=', from]], orderBy: [[field, 'asc']], limit: PAGE, startAt: at })
   }
   let truncated = true
   // The newest document read, to resume from once caught up.
