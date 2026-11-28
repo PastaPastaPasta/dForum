@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react'
 import type { RawDoc } from '@/lib/forum/types'
 import { archiveId, archiveRef, byEffective, isHidden, mergeDocs, str, type ArchiveRef } from '@/lib/forum/model'
-import { getDoc, moderationEnabled, queryPage } from './platform'
+import { moderationEnabled, queryPage } from './platform'
 
 const OVERLAP_MS = 10 * 60_000
 const POLL_MS = 45_000
@@ -42,9 +42,10 @@ function set(next: Partial<LiveState>) {
 
 // Per type and field, the value the next poll starts from. Each poll pages forward by value from
 // its cursor (a busy page continues next poll), so a capped poll never drops the newest changes.
-// `after`: inside a tie block at `at`, the last id of each page read, newest last (a fallback trail).
+// `after`: inside a tie block at `at`, the last id of each page read, newest last (a fallback trail);
+// once settled, the newest document read.
 // `seen`: the caught-up watermark a capped run started from. `settled`: the overlap below `at` was
-// re-read with nothing new, so the next poll starts at `at` itself.
+// re-read with nothing new, so the next poll starts at the newest document read.
 interface Cursor { at: number; after?: string[]; capped: boolean; seen?: number; settled?: boolean }
 const cursors = new Map<string, Cursor>()
 // Threads whose first posts have been loaded (see refreshLive).
@@ -100,6 +101,7 @@ async function archiveSettings(): Promise<ArchiveRef> {
 
 const STEP_OVERLAP_MS = 2 * 60_000
 const MAX_PAGES = 10
+const PAGE = 100
 
 async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
   const key = `${type}:${field}`
@@ -111,31 +113,36 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
   let from = prev?.capped || prev?.settled ? prev.at : Math.max(since, (prev?.at ?? since) - STEP_OVERLAP_MS)
   const docs: RawDoc[] = []
   const value = (d: RawDoc) => (field === '$moderatedAt' ? d.moderatedAt : d.updatedAt) ?? 0
-  let trail = prev?.capped ? [...(prev.after ?? [])] : []
-  const query = () => queryPage(type, { where: [[field, '>=', from]], orderBy: [[field, 'asc']], startAfter: trail[trail.length - 1] })
+  let trail = prev?.capped || prev?.settled ? [...(prev.after ?? [])] : []
+  const query = () => {
+    const at = trail[trail.length - 1]
+    return queryPage(type, { where: [[field, '>=', from]], orderBy: [[field, 'asc']], limit: at ? PAGE + 1 : PAGE, startAt: at })
+  }
   let truncated = true
-  let stalled = false
-  for (let i = 0; i < MAX_PAGES && !stalled; i++) {
+  // The newest document read, to resume from once caught up.
+  let lastId: string | undefined
+  let lastValue = -Infinity
+  for (let i = 0; i < MAX_PAGES; i++) {
     let page: Awaited<ReturnType<typeof query>> | undefined
-    // Platform places startAfter at the cursor document's value as it is now. Values only increase,
-    // so a first result still at the tie value proves the cursor was in place; otherwise read the
-    // cursor document. If it moved (or was deleted), fall back to the previous page's end — the
-    // block's start once the trail is empty. If it can't be read, keep the cursor for the next poll.
+    // Platform places a start document at its value as it is now, and startAt returns it first: still
+    // at the tie value proves the page continues where the last one ended. Moved (or deleted: the
+    // query fails), fall back to the previous page's cursor — the block's start once the trail is empty.
     while (!page) {
-      const after = trail[trail.length - 1]
+      const at = trail[trail.length - 1]
       const got = await query().catch((e) => {
-        if (after && /not found/i.test(String((e as { message?: unknown })?.message ?? e))) return null
+        if (at && /not found/i.test(String((e as { message?: unknown })?.message ?? e))) return null
         throw e
       })
-      if (!got) { trail.pop(); continue }
-      if (!after || (got.docs.length && value(got.docs[0]) === from)) { page = got; break }
-      const d = await getDoc(type, after).then((x) => x, () => undefined)
-      if (d === undefined) { stalled = true; break }
-      if (d && value(d) === from) page = got
-      else trail.pop()
+      if (got && !at) page = got
+      else if (got && got.docs[0]?.id === at && value(got.docs[0]) === from) {
+        page = { ...got, docs: got.docs.slice(1) }
+        lastId = at
+        lastValue = from
+      } else trail.pop()
     }
-    if (!page) break
     docs.push(...page.docs)
+    const tail = page.docs[page.docs.length - 1]
+    if (tail) { lastId = tail.id; lastValue = value(tail) }
     if (!page.full || !page.docs.length) { truncated = false; break }
     const last = value(page.docs[page.docs.length - 1])
     // A page all of one value: continue inside that tie block, parked at its value.
@@ -150,9 +157,11 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
   }
   const max = docs.reduce((m, d) => Math.max(m, value(d)), prev?.at ?? since)
   const seen = prev?.capped ? prev.seen : prev?.at
+  // Once settled, polls resume at the newest document read: its block is re-read from there, so a
+  // page a lagging node answered short is still filled in, for one query.
   const next: Cursor = truncated
     ? { at: from, after: trail, capped: true, seen }
-    : { at: max, capped: false, settled: max === seen }
+    : { at: max, capped: false, settled: max === seen, after: lastId && lastValue === max ? [lastId] : [] }
   // Capped while still re-reading the overlap of an already caught-up scan: nothing new is missing yet,
   // so don't report truncation (it would hide new threads); the next poll resumes from the cursor.
   const overlapOnly = truncated && from <= (seen ?? -Infinity)
@@ -257,7 +266,8 @@ export function refreshLive(): Promise<void> {
       for (const [id, cutoff] of cutoffs) { headsFetched.set(id, cutoff); headsPending.delete(id) }
       // A capped poll, or heads still pending, resumes right away until it has caught up.
       const capped = threads.capped || posts.capped || reactions.capped || profiles.capped
-      if (capped || (headsPending.size && cutoffs.size)) setTimeout(() => void refreshLive(), 1500)
+      // Keep catching up quickly while the tab is visible; a hidden tab resumes when it is shown again.
+      if ((capped || (headsPending.size && cutoffs.size)) && document.visibilityState === 'visible') setTimeout(() => void refreshLive(), 1500)
     } catch {
       // A few failed polls in a row: say so, rather than showing stale data as live.
       failures++

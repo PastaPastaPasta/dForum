@@ -6,7 +6,7 @@ import { deltaChanges, newPosts } from '@/lib/forum/live-merge'
 const SNAP = 1_000_000_000
 const doc = (id: string, ownerId: string, createdAt: number, p: Record<string, unknown>): RawDoc =>
   ({ id, ownerId, revision: 1, createdAt, updatedAt: createdAt, p })
-const store: { posts: RawDoc[]; threads: RawDoc[]; moderated?: boolean; getDocFails?: boolean; lagging?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string }) => boolean; lagBelow?: number; onQuery?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string }) => void; queries?: string[] } = { posts: [], threads: [] }
+const store: { posts: RawDoc[]; threads: RawDoc[]; moderated?: boolean; getDocFails?: boolean; lagging?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string; startAt?: string }) => boolean; lagBelow?: number; onQuery?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string; startAt?: string }) => void; queries?: string[] } = { posts: [], threads: [] }
 
 vi.mock('@/lib/live/platform', () => ({
   moderationEnabled: async () => store.moderated ?? true,
@@ -14,7 +14,7 @@ vi.mock('@/lib/live/platform', () => ({
     if (store.getDocFails) throw new Error('unavailable')
     return (type === 'post' ? store.posts : store.threads).find((d) => d.id === id) ?? null
   },
-  queryPage: async (type: string, opts: { where?: Array<[string, string, unknown]>; orderBy?: Array<[string, string]>; limit?: number; startAfter?: string }) => {
+  queryPage: async (type: string, opts: { where?: Array<[string, string, unknown]>; orderBy?: Array<[string, string]>; limit?: number; startAfter?: string; startAt?: string }) => {
     store.onQuery?.(type, opts)
     store.queries?.push(`${type}:${opts.where?.map((w) => w[0] + w[1]).join('&')}`)
     let docs = type === 'post' ? store.posts : type === 'thread' ? store.threads : []
@@ -27,11 +27,12 @@ vi.mock('@/lib/live/platform', () => ({
     }
     const key = opts.orderBy?.[0]?.[0]
     docs = [...docs].sort((a, b) => (key === '$updatedAt' ? a.updatedAt - b.updatedAt : key === '$createdAt' ? a.createdAt - b.createdAt : 0) || (a.id < b.id ? -1 : 1))
-    if (opts.startAfter) {
-      // As drive does: the start document must exist now.
-      const at = docs.findIndex((d) => d.id === opts.startAfter)
+    const start = opts.startAfter ?? opts.startAt
+    if (start) {
+      // As drive does: the start document must exist now, and is placed at its current value.
+      const at = docs.findIndex((d) => d.id === start)
       if (at < 0) throw new Error('StartDocumentNotFound: start document not found')
-      docs = docs.slice(at + 1)
+      docs = docs.slice(opts.startAt ? at : at + 1)
     }
     if (store.lagging?.(type, opts)) docs = docs.filter((d) => d.updatedAt < (store.lagBelow ?? Infinity))
     const limit = opts.limit ?? 100
@@ -163,8 +164,8 @@ describe('overlay tie blocks', () => {
     await overlay.refreshLive()
     // A moderator edit moves the parked post after the resume check, before the query resolves it.
     store.onQuery = (type, opts) => {
-      if (type !== 'post' || !opts.startAfter) return
-      const parked = store.posts.find((d) => d.id === opts.startAfter)
+      if (type !== 'post' || !opts.startAt) return
+      const parked = store.posts.find((d) => d.id === opts.startAt)
       if (parked) parked.updatedAt = SNAP + 600_000
       store.onQuery = undefined
     }
@@ -191,7 +192,7 @@ describe('overlay tie blocks', () => {
     overlay.useLive(SNAP)
     hook.sub?.(() => undefined)
     store.onQuery = (type, opts) => {
-      if (type !== 'post' || opts.startAfter !== 'K0299') return
+      if (type !== 'post' || opts.startAt !== 'K0299') return
       const parked = store.posts.find((d) => d.id === 'K0299')
       if (parked) parked.updatedAt = SNAP + 600_000
       store.onQuery = undefined
@@ -202,7 +203,7 @@ describe('overlay tie blocks', () => {
     expect(state.posts.filter((p) => p.id.startsWith('K'))).toHaveLength(1500)
     expect(state.truncated).toBe(false)
   })
-  it('reads through a big tie block when the cursor document cannot be read, and waits at its end', async () => {
+  it('reads through a big tie block without reading the cursor document', async () => {
     block()
     store.getDocFails = true
     store.posts.push(doc('ZLATER', 'bob', SNAP + 600_001, { threadId: 'BLK', forumId: 'F', body: 'z' }))
@@ -210,13 +211,8 @@ describe('overlay tie blocks', () => {
     overlay.useLive(SNAP)
     hook.sub?.(() => undefined)
     for (let i = 0; i < 4; i++) await overlay.refreshLive()
-    let state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
+    const state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
     expect(state.posts.filter((p) => p.id.startsWith('K'))).toHaveLength(1500)
-    // Past the block the cursor can't be proven in place: no evidence, so it waits rather than skip.
-    expect(state.truncated).toBe(true)
-    store.getDocFails = false
-    for (let i = 0; i < 2; i++) await overlay.refreshLive()
-    state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
     expect(state.posts.some((p) => p.id === 'ZLATER')).toBe(true)
     expect(state.truncated).toBe(false)
   })
@@ -280,6 +276,21 @@ describe('overlay tie blocks', () => {
     // One query per scanned type and field: the 1,500-post block below the watermark isn't re-read.
     expect(store.queries.length).toBeLessThanOrEqual(3 * 7)
     expect((hook.get?.() as { truncated: boolean }).truncated).toBe(false)
+  })
+  it('settled polls resume at the newest document, even when the newest block is big', async () => {
+    block()
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    for (let i = 0; i < 6; i++) await overlay.refreshLive()
+    store.queries = []
+    for (let i = 0; i < 3; i++) await overlay.refreshLive()
+    expect(store.queries.length).toBeLessThanOrEqual(3 * 7)
+    store.posts.push(doc('ZNEW', 'bob', SNAP + 9000, { threadId: 'BLK', forumId: 'F', body: 'z' }))
+    await overlay.refreshLive()
+    const state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
+    expect(state.posts.some((p) => p.id === 'ZNEW')).toBe(true)
+    expect(state.truncated).toBe(false)
   })
   it('fills in the newest block after a lagging node answered part of it short', async () => {
     store.threads.push(doc('TIP', 'bob', SNAP + 1, { forumId: 'F', title: 'tip' }))

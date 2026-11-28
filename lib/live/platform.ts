@@ -29,7 +29,7 @@ export function toRaw(doc: { toJSON(): Record<string, unknown> }): RawDoc {
   return raw
 }
 
-export async function queryPage(type: string, opts: { where?: Where; orderBy?: OrderBy; limit?: number; startAfter?: string }) {
+export async function queryPage(type: string, opts: { where?: Where; orderBy?: OrderBy; limit?: number; startAfter?: string; startAt?: string }) {
   const sdk = await getSdk()
   const res = await sdk.documents.query({
     dataContractId: CONTRACT_ID,
@@ -38,6 +38,7 @@ export async function queryPage(type: string, opts: { where?: Where; orderBy?: O
     orderBy: (opts.orderBy ?? []) as never,
     limit: opts.limit ?? 100,
     ...(opts.startAfter ? { startAfter: opts.startAfter } : {}),
+    ...(opts.startAt ? { startAt: opts.startAt } : {}),
   })
   const docs: RawDoc[] = []
   let last: string | undefined

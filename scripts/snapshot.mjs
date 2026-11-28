@@ -40,6 +40,12 @@ function readDeployment() {
   return c;
 }
 
+/** The mode the deployment record registered CONTRACT_ID with (undefined if it isn't listed). */
+function registeredMode() {
+  const record = JSON.parse(readFileSync(`contracts/deployments/${NETWORK}.json`, 'utf8'));
+  return ['team', 'network', 'none'].find((m) => record.contracts?.[m]?.contractId === CONTRACT_ID);
+}
+
 const toPlain = (v) => (typeof v === 'bigint' ? Number(v) : v);
 
 export function toRaw(doc) {
@@ -139,37 +145,55 @@ function upsert(map, docs) {
 async function byValue(sdk, type, field, since) {
   const seen = new Map();
   let from = since;
-  let tieAfter;
+  // Inside a tie block, the last id of each page read (newest last): a fallback trail.
+  let trail = [];
   const valueOf = (d) => (field === '$moderatedAt' ? d.moderatedAt : d.updatedAt) ?? 0;
-  const query = () => withRetry(`${type} ${field} query`, () => sdk.documents.query({
+  const query = (at) => withRetry(`${type} ${field} query`, () => sdk.documents.query({
     dataContractId: CONTRACT_ID,
     documentTypeName: type,
     where: [[field, '>=', from]],
     orderBy: [[field, 'asc']],
-    limit: PAGE,
-    ...(tieAfter ? { startAfter: tieAfter } : {}),
+    limit: at ? PAGE + 1 : PAGE,
+    ...(at ? { startAt: at } : {}),
+  }).catch((e) => {
+    // Deleted cursor document: no retry, fall back along the trail.
+    if (at && /not found/i.test(String(e?.message ?? e))) return null;
+    throw e;
   }));
   for (;;) {
-    let res = await query();
-    // Platform places startAfter at the cursor document's value as it is now: if it was edited or
-    // deleted while the page was read, redo the page from the tie value without it. Values only
-    // increase, so a first result still at the tie value proves the cursor was in place.
-    const first = [...res.values()].find(Boolean);
-    if (tieAfter && !(first && valueOf(toRaw(first)) === from)) {
-      const parked = await withRetry(`${type} cursor`, () => sdk.documents.get(CONTRACT_ID, type, tieAfter));
-      if (!parked || valueOf(toRaw(parked)) !== from) { tieAfter = undefined; res = await query(); }
+    // Platform places a start document at its value as it is now, and startAt returns it first: still
+    // at the tie value proves the page continues where the last one ended. Moved or deleted, fall
+    // back to the previous page's cursor (the block's start once the trail is empty).
+    let entries;
+    let full;
+    for (;;) {
+      const at = trail[trail.length - 1];
+      const res = await query(at);
+      if (res && !at) { entries = [...res.entries()]; full = res.size >= PAGE; break; }
+      const head = res && [...res.entries()][0];
+      if (head && String(head[0]) === at && head[1] && valueOf(toRaw(head[1])) === from) {
+        entries = [...res.entries()].slice(1);
+        full = res.size >= PAGE + 1;
+        break;
+      }
+      trail.pop();
     }
     const docs = [];
     let lastKey;
-    for (const [key, doc] of res) {
+    for (const [key, doc] of entries) {
       lastKey = String(key);
       if (doc) docs.push(toRaw(doc));
     }
     for (const d of docs) seen.set(d.id, d);
-    if (res.size < PAGE || !docs.length) break;
+    if (!full || !docs.length) break;
     const last = valueOf(docs[docs.length - 1]);
-    if (last === valueOf(docs[0])) { tieAfter = lastKey; from = last; continue }
-    tieAfter = undefined;
+    if (last === valueOf(docs[0])) {
+      if (last !== from) trail = [];
+      trail = [...trail, lastKey].slice(-10);
+      from = last;
+      continue;
+    }
+    trail = [];
     from = last;
   }
   return [...seen.values()];
@@ -199,6 +223,11 @@ async function sync(sdk) {
   const contract = await withRetry('contract', () => sdk.contracts.fetch(CONTRACT_ID));
   // `none` contracts have no moderation: no $moderatedAt indexes and no removal records.
   const moderated = !!contract.toJSON()?.config?.moderation;
+  // A misread contract must not quietly skip moderation: check it against how it was registered.
+  const registered = registeredMode();
+  if (registered && moderated !== (registered !== 'none')) {
+    throw new Error(`contract read as ${moderated ? 'moderated' : 'unmoderated'}, registered as ${registered}`);
+  }
   const cache = loadCache();
   // A lastFullAt in the future (a tampered cache) counts as stale too.
   const stale = cache && (snapshotAt - (cache.lastFullAt ?? 0) > FULL_EVERY_MS || (cache.lastFullAt ?? 0) > snapshotAt);
