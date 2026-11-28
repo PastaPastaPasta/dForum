@@ -17,6 +17,7 @@
   --dash: 0 104 181;         /* links (AA on sheet and paper) */
   --brand: 0 141 228;        /* Dash blue: fills, primary buttons (navy text on it) */
   --brand-ink: 6 22 48;
+  --brand-hover: 64 170 236; /* opaque, so hover text keeps AA on navy (all themes) */
   --dash-ink: 255 255 255;
   --night: 9 26 56;          /* header and masthead */
   --night-2: 16 40 82;
@@ -113,7 +114,7 @@ input::placeholder, textarea::placeholder { color: rgb(var(--ink-2)); opacity: 1
   }
   .btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .btn-primary { background: rgb(var(--brand)); color: rgb(var(--brand-ink)); }
-  .btn-primary:hover:not(:disabled) { background: rgb(var(--brand) / 0.85); }
+  .btn-primary:hover:not(:disabled) { background: rgb(var(--brand-hover)); }
   .btn-quiet { background: rgb(var(--sheet)); color: rgb(var(--ink)); border-color: rgb(var(--rule)); }
   .btn-quiet:hover:not(:disabled) { border-color: rgb(var(--dash) / 0.6); color: rgb(var(--dash)); }
   .btn-ghost {

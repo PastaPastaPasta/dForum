@@ -265,7 +265,8 @@ export function ThreadPage(props: ThreadPageProps) {
   const starter = imported ? <span className="font-medium text-archive">{imported}</span> : <Link className="font-medium text-ink hover:text-dash" href={`/u/${thread.ownerId}/`}>{opener}</Link>
   const tags = threadTags(thread).map((t) => <Link prefetch={false} key={t} href={`/tags/${t}/`} className="chip tap">{t}</Link>)
   const original = imported && props.sourceUrl && num(thread, 'origId') ? `${props.sourceUrl.replace(/\/?$/, '/')}threads/${num(thread, 'origId')}/` : undefined
-  const replies = Math.max(0, totalPosts - 1)
+  // New replies on the last page count too (the banner above the posts links to them).
+  const replies = Math.max(0, totalPosts + newElsewhere - 1)
 
   return (
     <div className="space-y-6">
