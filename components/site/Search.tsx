@@ -85,7 +85,7 @@ export function Search({ ctx, forumTitles }: { ctx: LiveContextProps; forumTitle
   const fresh = needle ? newThreads(live, toLiveContext(ctx)).filter((t) => (str(t, 'title') ?? '').toLowerCase().includes(needle)) : []
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="max-w-3xl space-y-5">
       <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Search</h1>
       <form role="search" onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-2 sm:flex-row">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-field bg-sheet px-3 focus-within:border-dash focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-dash">
@@ -114,16 +114,16 @@ export function Search({ ctx, forumTitles }: { ctx: LiveContextProps; forumTitle
           {shownHits.length > 0 ? (
             <ul className="panel divide-y divide-rule">
               {shownHits.map((h) => (
-                <li key={h.url} className="px-4 py-3">
-                  <h2 className="text-base font-medium"><a href={h.url} className="hover:text-dash">{h.title}</a></h2>
-                  {h.forum && <p className="text-xs text-ink-2">{h.forum}</p>}
+                <li key={h.url} className="min-w-0 px-4 py-3.5 [overflow-wrap:anywhere]">
+                  <h2 className="text-base font-semibold"><a href={h.url} className="hover:text-dash">{h.title}</a></h2>
+                  {h.forum && <p className="text-sm text-ink-2">{h.forum}</p>}
                   {/* Pagefind excerpts are escaped text with <mark> highlights only. */}
                   {h.subs.length === 0 && <p className="mt-1 text-sm text-ink-2 [&_mark]:bg-dash/20 [&_mark]:text-ink" dangerouslySetInnerHTML={{ __html: markOnly(h.excerpt) }} />}
                   {h.subs.length > 0 && (
-                    <ul className="mt-1.5 space-y-1.5 border-l-2 border-rule pl-3">
+                    <ul className="mt-1.5 space-y-1 border-l-2 border-rule pl-3">
                       {h.subs.map((r) => (
                         <li key={r.url} className="text-sm">
-                          <a href={postUrl(r.url)} className="font-medium text-ink-2 hover:text-dash">{r.title}</a>
+                          <a href={postUrl(r.url)} className="block py-1 font-medium text-ink-2 hover:text-dash">{r.title}</a>
                           <p className="text-ink-2 [&_mark]:bg-dash/20 [&_mark]:text-ink" dangerouslySetInnerHTML={{ __html: markOnly(r.excerpt).replace(r.title, '').replace(/^[.\s]+/, '') }} />
                         </li>
                       ))}

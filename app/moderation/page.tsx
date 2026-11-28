@@ -37,8 +37,8 @@ export default function ModerationPage() {
 
 function Gate({ title, body }: { title: string; body: string }) {
   return (
-    <div className="panel mx-auto max-w-md p-8 text-center">
-      <h1 className="display text-2xl">{title}</h1>
+    <div className="max-w-xl py-2">
+      <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">{title}</h1>
       <p className="mt-2 text-ink-2">{body}</p>
     </div>
   )
@@ -85,7 +85,7 @@ function Console() {
 
   if (!key.moderator) {
     return (
-      <div className="mx-auto max-w-lg space-y-4">
+      <div className="max-w-lg space-y-4">
         <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Moderation</h1>
         <form className="panel space-y-3 p-5" onSubmit={(e) => { e.preventDefault(); const w = wif; setWif(''); void key.unlock(identityId.trim(), w) }}>
           <p className="text-sm text-ink-2">Moderation actions are signed with your identity&apos;s CRITICAL key. It stays in this tab and is cleared when you lock the console, hide the tab, or stay idle for 10 minutes.</p>

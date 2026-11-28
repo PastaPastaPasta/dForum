@@ -33,7 +33,7 @@ function originOf(url: string): string | undefined {
 
 const joinedFmt = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 
-export function PostCard({ post, n, threadId, name, member, role, archive, sourceUrl, reactions, mine, me, actions }: {
+export function PostCard({ post, n, threadId, name, member, role, archive, sourceUrl, importedThread, reactions, mine, me, actions }: {
   post: RawDoc
   n: number
   threadId: string
@@ -42,6 +42,8 @@ export function PostCard({ post, n, threadId, name, member, role, archive, sourc
   role?: string
   archive?: import('@/lib/forum/model').ArchiveRef
   sourceUrl?: string
+  /** The whole thread is imported (its banner says so), so posts don't repeat it. */
+  importedThread?: boolean
   reactions: ReactionCounts
   mine: number
   me: string | null
@@ -83,7 +85,7 @@ export function PostCard({ post, n, threadId, name, member, role, archive, sourc
             <Link id={`post-${post.id}-author`} href={`/u/${post.ownerId}/`} className="max-w-full truncate font-semibold text-ink hover:text-dash">{displayName}</Link>
           )}
           {imported ? (
-            <span className="rounded-full bg-archive-wash px-2 text-xs font-medium leading-5 text-archive">Imported</span>
+            !importedThread && <span className="rounded-full bg-archive-wash px-2 text-xs font-medium leading-5 text-archive">Imported</span>
           ) : (role || member?.title) ? (
             <span className="rounded-full bg-brand/15 px-2 text-xs font-semibold leading-5 text-dash">{role ?? member?.title}</span>
           ) : null}
@@ -93,7 +95,7 @@ export function PostCard({ post, n, threadId, name, member, role, archive, sourc
           <span className="flex items-center gap-2.5 text-ink-2 sm:ml-auto">
             <Time at={at} />
             {imported && sourceUrl && origPostId && (
-              <a className="tap text-xs underline decoration-rule underline-offset-2 hover:text-dash" href={`${sourceUrl.replace(/\/?$/, '/')}posts/${origPostId}/`} rel="nofollow noopener" aria-label={`Original post by ${imported}`}>Original</a>
+              <a className="tap text-xs underline decoration-ink-2/50 underline-offset-2 hover:text-dash" href={`${sourceUrl.replace(/\/?$/, '/')}posts/${origPostId}/`} rel="nofollow noopener" aria-label={`Original post by ${imported}`}>Original</a>
             )}
             {isEdited(post) && !retracted && !imported && <span className="flex items-center gap-1" title={`Edited ${new Date(post.updatedAt).toUTCString()}`}><History aria-hidden className="h-3.5 w-3.5" />Edited</span>}
             {/* The post number is the permalink; clicking it also copies the link. */}

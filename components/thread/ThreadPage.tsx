@@ -213,11 +213,11 @@ export function ThreadPage(props: ThreadPageProps) {
 
   if (!thread) {
     return (
-      <div className="panel mx-auto max-w-read p-8 text-center">
+      <div className="max-w-xl py-2">
         {fetched.state === 'missing' ? (
-          <><h1 className="display text-2xl">Thread not found</h1><p className="mt-2 text-ink-2">It may have been removed by a moderator.</p></>
+          <><h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Thread not found</h1><p className="mt-2 text-ink-2">It may have been removed by a moderator.</p></>
         ) : fetched.state === 'error' ? (
-          <><h1 className="display text-2xl">Couldn&apos;t reach Dash Platform</h1><p className="mt-2 text-ink-2">This thread is newer than the static index and has to load live. Check your connection and reload.</p></>
+          <><h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Couldn&apos;t reach Dash Platform</h1><p className="mt-2 text-ink-2">This thread is newer than the static index and has to load live. Check your connection and reload.</p></>
         ) : (
           <p className="text-ink-2" role="status">Loading the thread from Dash Platform…</p>
         )}
@@ -229,8 +229,8 @@ export function ThreadPage(props: ThreadPageProps) {
   const viewerIsStaff = !!session && !!props.ctx?.staff.includes(session.identityId)
   if (!listable && !viewerIsStaff && (isHidden(thread) || props.thread || fetched.state === 'done')) {
     return (
-      <div className="panel mx-auto max-w-read p-8 text-center">
-        <h1 className="display text-2xl">This thread isn&apos;t available</h1>
+      <div className="max-w-xl py-2">
+        <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">This thread isn&apos;t available</h1>
         <p className="mt-2 text-ink-2">Moderators hid it, or its author deleted the opening post. <Link className="link" href="/">Back to the forums</Link></p>
       </div>
     )
@@ -270,7 +270,7 @@ export function ThreadPage(props: ThreadPageProps) {
   return (
     <div className="space-y-6">
       <Breadcrumbs items={crumbs} />
-      <header className="space-y-3">
+      <header className="space-y-3 xl:pr-[16rem]">
         {editingTitle ? (
           <form className="flex flex-wrap gap-2" onSubmit={(e) => {
             e.preventDefault()
@@ -281,7 +281,7 @@ export function ThreadPage(props: ThreadPageProps) {
             <button type="button" className="btn btn-quiet" onClick={() => setEditingTitle(false)}>Cancel</button>
           </form>
         ) : (
-          <h1 className="display max-w-[52rem] text-[1.85rem] leading-[1.1] sm:text-[2.35rem]">
+          <h1 className="display text-[1.85rem] leading-[1.1] sm:text-[2.35rem]">
             <span data-pagefind-meta="title">{title}</span>
             {ownThread && canWrite && threadOpen && (
               <button type="button" className="btn-ghost ml-1 align-middle" aria-label="Edit title" onClick={() => { setTitleDraft(title); setEditingTitle(true) }}>
@@ -304,7 +304,7 @@ export function ThreadPage(props: ThreadPageProps) {
           </p>
         )}
         {imported && (
-          <p className="flex max-w-[52rem] items-start gap-2 rounded-lg bg-archive-wash px-3.5 py-2.5 text-sm text-archive" data-pagefind-ignore>
+          <p className="flex items-start gap-2 rounded-lg bg-archive-wash px-3.5 py-2.5 text-sm text-archive" data-pagefind-ignore>
             <Archive aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               Imported from {props.sourceName ?? 'the forum archive'}. Names and dates are from the original.{' '}
@@ -321,7 +321,7 @@ export function ThreadPage(props: ThreadPageProps) {
       <div className="panel divide-y divide-rule overflow-hidden">
         {posts.map((p, i) => (
           <PostCard key={p.id} post={p} n={props.firstNumber + i} threadId={threadId} name={nameOf(p.ownerId)} member={hiddenProfiles.has(p.ownerId) ? undefined : props.members[p.ownerId]}
-            role={props.roles[p.ownerId]} archive={archive} sourceUrl={props.sourceUrl} reactions={counts[p.id] ?? {}} mine={mine[p.id] ?? 0}
+            role={props.roles[p.ownerId]} archive={archive} sourceUrl={props.sourceUrl} importedThread={!!imported} reactions={counts[p.id] ?? {}} mine={mine[p.id] ?? 0}
             me={session?.identityId ?? null} actions={actions} />
         ))}
       </div>

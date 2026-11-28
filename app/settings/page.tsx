@@ -55,8 +55,8 @@ export default function SettingsPage() {
   if (!ready) return <p role="status" className="py-10 text-center text-ink-2">Loading…</p>
   if (!session) {
     return (
-      <div className="panel mx-auto max-w-md p-8 text-center">
-        <h1 className="display text-2xl">Settings</h1>
+      <div className="max-w-xl py-2">
+        <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Settings</h1>
         <p className="mt-2 text-ink-2">Log in to edit your profile.</p>
         {LOGIN_AVAILABLE && <Link href="/login/?next=/settings/" className="btn btn-primary mt-4">Log in with Dash</Link>}
       </div>
@@ -82,7 +82,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-6">
       <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Settings</h1>
       <section className="panel space-y-4 p-5" aria-labelledby="profile-h">
         <div className="flex items-center gap-4">

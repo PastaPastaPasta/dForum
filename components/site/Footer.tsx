@@ -15,11 +15,11 @@ export function Footer({ siteName, snapshotAt, archiveSourceName, archiveSourceU
           <p className="display text-lg text-night-ink">{siteName}</p>
           <p className="mt-1 max-w-xs">Threads, posts and profiles are stored on Dash Platform. Log in with your Dash wallet to take part.</p>
         </div>
-        <ul className="space-y-1.5">
-          <li><Link href="/whats-new/" className="tap underline decoration-white/25 underline-offset-4 hover:text-night-ink hover:decoration-brand">What&apos;s new</Link></li>
-          <li><Link href="/members/" className="tap underline decoration-white/25 underline-offset-4 hover:text-night-ink hover:decoration-brand">Members</Link></li>
-          <li><Link href="/rules/" className="tap underline decoration-white/25 underline-offset-4 hover:text-night-ink hover:decoration-brand">Rules and team</Link></li>
-          <li><a href="/feed.xml" className="tap underline decoration-white/25 underline-offset-4 hover:text-night-ink hover:decoration-brand">RSS feed</a></li>
+        <ul>
+          <li><Link href="/whats-new/" className="inline-block py-1.5 underline decoration-white/25 underline-offset-4 hover:text-night-ink hover:decoration-brand">What&apos;s new</Link></li>
+          <li><Link href="/members/" className="inline-block py-1.5 underline decoration-white/25 underline-offset-4 hover:text-night-ink hover:decoration-brand">Members</Link></li>
+          <li><Link href="/rules/" className="inline-block py-1.5 underline decoration-white/25 underline-offset-4 hover:text-night-ink hover:decoration-brand">Rules and team</Link></li>
+          <li><a href="/feed.xml" className="inline-block py-1.5 underline decoration-white/25 underline-offset-4 hover:text-night-ink hover:decoration-brand">RSS feed</a></li>
         </ul>
         <div className="space-y-1.5">
           <p>Running on {NETWORK === 'mainnet' ? 'Dash' : `Dash ${NETWORK}`}<span className="sr-only">, data contract {CONTRACT_ID}</span>.</p>

@@ -42,10 +42,10 @@ export function LiveFallback({ snapshotAt, archive, sourceUrl, forums, ctx }: {
     return <ProfilePage id={route.id} file={null} snapshotAt={snapshotAt} forumTitles={Object.fromEntries(forums.map((f) => [f.id, f.title]))} />
   }
   return (
-    <div className="panel mx-auto max-w-md p-8 text-center">
-      <h1 className="display text-2xl">Page not found</h1>
+    <div className="max-w-xl py-2">
+      <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Page not found</h1>
       <p className="mt-2 text-ink-2">The link may be broken, or the page was removed.</p>
-      <div className="mt-4 flex justify-center gap-2">
+      <div className="mt-5 flex gap-2">
         <Link href="/" className="btn btn-primary">Go to the forums</Link>
         <Link href="/search/" className="btn btn-quiet">Search</Link>
       </div>

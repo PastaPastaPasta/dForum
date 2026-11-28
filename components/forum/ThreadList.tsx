@@ -60,11 +60,11 @@ export function ThreadList({ threads, nameOf, showForum, forumTitle, emptyText =
               <span><span className="font-semibold text-ink tabnum">{fmt.format(t.replies)}</span> {t.replies === 1 ? 'reply' : 'replies'}</span>
               {t.reactions > 0 && <span><span className="font-semibold text-ink tabnum">{fmt.format(t.reactions)}</span> {t.reactions === 1 ? 'reaction' : 'reactions'}</span>}
             </p>
-            <div className="col-start-2 -mt-1 text-sm md:col-start-auto md:mt-0 md:text-right">
+            {t.replies === 0 ? <p className="hidden text-sm text-ink-2 md:block md:text-right">No replies yet</p> : <div className="col-start-2 -mt-1 text-sm md:col-start-auto md:mt-0 md:text-right">
               <span className="text-ink-2 md:hidden">Last reply </span>
               <Link prefetch={false} href={lastHref} className="tap-y text-ink-2 hover:text-dash"><Time at={t.lastPostAt} /></Link>
-              <p className="hidden truncate md:block"><AuthorLink id={t.lastPostAuthorId} name={lastName} archiveAuthor={t.lastPostArchiveAuthor} className="tap-y text-ink-2" /></p>
-            </div>
+              <p className="hidden truncate md:block"><AuthorLink id={t.lastPostAuthorId} name={lastName} archiveAuthor={t.lastPostArchiveAuthor} className="text-ink-2" /></p>
+            </div>}
           </li>
         )
       })}

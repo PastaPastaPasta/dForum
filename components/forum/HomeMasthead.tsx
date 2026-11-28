@@ -14,19 +14,19 @@ export function HomeMasthead({ name, tagline, announcement, stats, snapshotAt }:
 }) {
   const live = useLive(snapshotAt)
   return (
-    <section aria-labelledby="site-title" className="night bleed -mt-6 mb-9 bg-night pb-10 pt-8 text-night-ink [--bleed:rgb(var(--night))] sm:pb-11 sm:pt-10">
-      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-end">
+    <section aria-labelledby="site-title" className="night bleed -mt-6 mb-9 bg-night pb-8 pt-7 text-night-ink [--bleed:rgb(var(--night))] sm:pb-11 sm:pt-10">
+      <div className="grid gap-5 sm:gap-7 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-end">
         <div className="min-w-0">
           <h1 id="site-title" className="display text-[2.6rem] leading-[0.95] sm:text-[3.6rem]">{name}</h1>
           {tagline && <p className="mt-3 max-w-xl text-lg text-night-ink-2">{tagline}</p>}
-          <p className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-night-ink-2">
+          <p className="mt-4 flex flex-wrap sm:mt-5 items-center gap-x-5 gap-y-2 text-sm text-night-ink-2">
             <span><strong className="font-semibold text-night-ink tabnum">{count.format(stats.threads)}</strong> threads</span>
             <span><strong className="font-semibold text-night-ink tabnum">{count.format(stats.posts)}</strong> posts</span>
             <LiveStatus status={live.status} truncated={live.truncated} />
           </p>
         </div>
         {announcement && (
-          <div role="note" className="rounded-xl bg-night-2 p-5 text-[0.95rem] text-night-ink-2 [&_a]:text-night-ink [&_strong]:text-night-ink">
+          <div role="note" className="rounded-xl bg-night-2 p-4 text-[0.95rem] sm:p-5 text-night-ink-2 [&_a]:text-night-ink [&_strong]:text-night-ink">
             <Markdown source={announcement} className="post-body !max-w-none !text-[0.95rem] !leading-relaxed" />
           </div>
         )}

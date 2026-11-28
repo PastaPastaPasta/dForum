@@ -43,8 +43,8 @@
   --brand: 0 141 228;
   --brand-ink: 4 16 36;
   --dash-ink: 4 16 36;
-  --night: 4 12 28;
-  --night-2: 12 30 62;
+  --night: 13 31 66;
+  --night-2: 22 46 92;
   --night-ink: 233 241 252;
   --night-ink-2: 150 172 206;
   --live: 60 205 145;
@@ -69,8 +69,8 @@
     --brand: 0 141 228;
     --brand-ink: 4 16 36;
     --dash-ink: 4 16 36;
-    --night: 4 12 28;
-    --night-2: 12 30 62;
+    --night: 13 31 66;
+    --night-2: 22 46 92;
     --night-ink: 233 241 252;
     --night-ink-2: 150 172 206;
     --live: 60 205 145;
@@ -142,10 +142,13 @@ input::placeholder, textarea::placeholder { color: rgb(var(--ink-2)); opacity: 1
   .bleed { box-shadow: 0 0 0 100vmax var(--bleed); clip-path: inset(0 -100vmax); }
   .tabnum { font-variant-numeric: tabular-nums; }
   .link { color: rgb(var(--dash)); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-  /* Small controls (page chips, tags, reactions) grow to a 40px target on touch screens. */
-  @media (pointer: coarse) { .tap { min-height: 2.5rem; min-width: 2.5rem; display: inline-flex; align-items: center; justify-content: center; } }
-  /* Block-level text links (truncated titles) grow vertically instead. */
-  @media (pointer: coarse) { .tap-y { padding-block: 0.6rem; margin-block: -0.6rem; } }
+  /* On touch screens small controls (chips, page numbers) and text links get a 40px hit area
+     from an invisible box, so their drawn size and the layout stay the same. */
+  @media (pointer: coarse) {
+    .tap, .tap-y { position: relative; }
+    .tap::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 2.5rem); height: max(100%, 2.5rem); transform: translate(-50%, -50%); }
+    .tap-y::after { content: ''; position: absolute; inset: -0.6rem 0; }
+  }
 }
 
 /* Post bodies: a 70ch reading measure. */

@@ -64,16 +64,16 @@ export default function LoginPage() {
 
   if (frameState === 'framed') {
     return (
-      <div className="panel mx-auto max-w-md p-8 text-center">
-        <ExternalLink className="mx-auto h-8 w-8 text-dash" aria-hidden="true" />
-        <h1 className="display mt-3 text-2xl">Open this page in its own tab</h1>
+      <div className="max-w-xl py-2">
+        <ExternalLink className="h-8 w-8 text-dash" aria-hidden="true" />
+        <h1 className="display mt-3 text-[2rem] leading-tight">Open this page in its own tab</h1>
         <p className="mt-2 text-ink-2">Logging in handles key material, so it only runs as a top-level page on {canonicalHost()}.</p>
       </div>
     )
   }
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-8 py-6 md:grid-cols-[1fr_22rem] md:py-10">
+    <div className="grid max-w-5xl gap-10 py-2 md:grid-cols-[1fr_22rem]">
       <div>
         <h1 className="display text-[2.4rem] leading-tight">Log in with Dash</h1>
         <p className="mt-3 max-w-prose text-ink-2">

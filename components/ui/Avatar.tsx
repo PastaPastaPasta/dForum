@@ -31,7 +31,7 @@ export function Avatar({ seed, name, src, size = 40, archive = false }: {
   }
   if (archive) {
     return (
-      <span aria-hidden className="shrink-0 inline-flex items-center justify-center rounded-md font-semibold bg-archive-wash text-archive ring-1 ring-archive/40" style={style}>
+      <span aria-hidden title="Imported from the forum archive" className="shrink-0 inline-flex items-center justify-center rounded-md font-semibold bg-archive-wash text-archive ring-1 ring-archive/40" style={style}>
         {initials(name)}
       </span>
     )
