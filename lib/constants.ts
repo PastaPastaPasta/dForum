@@ -22,6 +22,10 @@ export const CONTRACT_ID =
   record?.contracts?.network?.contractId ||
   ''
 
+/** The moderation mode this contract was registered with, per the deployment record (undefined for
+ * a contract the record doesn't list). */
+export const CONTRACT_MODE = (['team', 'network', 'none'] as const).find((m) => record?.contracts?.[m]?.contractId === CONTRACT_ID)
+
 /** localStorage/sessionStorage scope — namespaces this app's keys by name.
  * Every same-origin page can read sessionStorage, so the host gate (lib/host.ts)
  * is what protects the key material, not this prefix. */

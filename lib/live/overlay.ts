@@ -44,7 +44,7 @@ function set(next: Partial<LiveState>) {
 // its cursor (a busy page continues next poll), so a capped poll never drops the newest changes.
 // `after`: inside a tie block at `at`, the last id of each page read, newest last (a fallback trail).
 // `seen`: the caught-up watermark a capped run started from. `settled`: the overlap below `at` was
-// re-read with nothing new, so the next poll asks only for what is past `at`.
+// re-read with nothing new, so the next poll starts at `at` itself.
 interface Cursor { at: number; after?: string[]; capped: boolean; seen?: number; settled?: boolean }
 const cursors = new Map<string, Cursor>()
 // Threads whose first posts have been loaded (see refreshLive).
@@ -106,13 +106,13 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
   const prev = cursors.get(key)
   // After a capped scan, resume exactly where it stopped (no overlap, or a burst bigger than the cap
   // would be re-read forever); once caught up, re-read a short overlap for late-indexed writes, once
-  // per watermark, then ask only for what is newer.
+  // per watermark, then only from the watermark itself (`>=`: its block is re-read, so a page a
+  // lagging node answered short within that block is still filled in).
   let from = prev?.capped || prev?.settled ? prev.at : Math.max(since, (prev?.at ?? since) - STEP_OVERLAP_MS)
-  let past = !prev?.capped && !!prev?.settled
   const docs: RawDoc[] = []
   const value = (d: RawDoc) => (field === '$moderatedAt' ? d.moderatedAt : d.updatedAt) ?? 0
   let trail = prev?.capped ? [...(prev.after ?? [])] : []
-  const query = () => queryPage(type, { where: [[field, past ? '>' : '>=', from]], orderBy: [[field, 'asc']], startAfter: trail[trail.length - 1] })
+  const query = () => queryPage(type, { where: [[field, '>=', from]], orderBy: [[field, 'asc']], startAfter: trail[trail.length - 1] })
   let truncated = true
   let stalled = false
   for (let i = 0; i < MAX_PAGES && !stalled; i++) {
@@ -138,7 +138,6 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
     docs.push(...page.docs)
     if (!page.full || !page.docs.length) { truncated = false; break }
     const last = value(page.docs[page.docs.length - 1])
-    past = false
     // A page all of one value: continue inside that tie block, parked at its value.
     if (last === value(page.docs[0]) && page.last) {
       if (last !== from) trail = []

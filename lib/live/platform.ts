@@ -4,7 +4,7 @@
 import type { RawDoc } from '@/lib/forum/types'
 import { cleanShortText } from '@/lib/forum/model'
 import { getSdk } from '@/lib/services/evo-sdk-service'
-import { CONTRACT_ID } from '@/lib/constants'
+import { CONTRACT_ID, CONTRACT_MODE } from '@/lib/constants'
 
 type Where = [string, string, unknown][]
 type OrderBy = [string, 'asc' | 'desc'][]
@@ -75,5 +75,9 @@ export async function moderationEnabled(): Promise<boolean> {
   // An unrecognised moderation config fails closed (the poll fails) rather than switching moderation
   // updates off for every reader.
   if (roster.mode === null && roster.configured) throw new Error('unrecognised moderation config')
-  return roster.mode !== null
+  const moderated = roster.mode !== null
+  // The deployment record says how this contract was registered: a disagreement means the contract
+  // was misread, and must not quietly switch moderation updates off.
+  if (CONTRACT_MODE && moderated !== (CONTRACT_MODE !== 'none')) throw new Error(`contract read as ${moderated ? 'moderated' : 'unmoderated'}, registered as ${CONTRACT_MODE}`)
+  return moderated
 }
