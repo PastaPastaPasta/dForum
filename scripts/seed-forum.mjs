@@ -41,7 +41,10 @@ async function upsert(type, where, orderBy, props) {
     const cur = existing.toJSON();
     const same = Object.entries(props).every(([k, v]) => JSON.stringify(cur[k]) === JSON.stringify(v));
     if (same) return String(cur.$id);
-    const doc = new Document({ properties: props, documentTypeName: type, dataContractId: contractId, ownerId, revision: BigInt(cur.$revision) + 1n, id: cur.$id });
+    // Keep fields the seed doesn't set (archived, archiveTrustUntil, …): a re-seed must not reopen
+    // the archive trust window or unarchive forums.
+    const kept = Object.fromEntries(Object.entries(cur).filter(([k, v]) => !k.startsWith('$') && v !== null && v !== undefined));
+    const doc = new Document({ properties: { ...kept, ...props }, documentTypeName: type, dataContractId: contractId, ownerId, revision: BigInt(cur.$revision) + 1n, id: cur.$id });
     await sdk.documents.replace({ document: doc, identityKey: key, signer });
     console.log(`updated ${type} ${props.slug ?? props.key ?? ''}`);
     return String(cur.$id);

@@ -335,8 +335,13 @@ async function replaceDoc(ctx, who, type, current, properties) {
     revision: BigInt(current.$revision) + 1n, id: current.$id,
   });
   await ctx.sdk.documents.replace({ document, identityKey: who.key, signer: who.signer });
-  const after = await ctx.sdk.documents.get(ctx.contractId, type, current.$id);
-  if (!after || Number(after.toJSON().$revision) <= Number(current.$revision)) throw new Error(`${type} ${current.$id}: replace did not land`);
+  // The node answering the read may not have the new block yet: poll before calling it lost.
+  for (let i = 0; i < 10; i++) {
+    const after = await ctx.sdk.documents.get(ctx.contractId, type, current.$id).catch(() => null);
+    if (after && Number(after.toJSON().$revision) > Number(current.$revision)) return;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  throw new Error(`${type} ${current.$id}: replace did not land`);
 }
 
 async function findByOrigin(ctx, ownerId, type, origId) {

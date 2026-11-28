@@ -128,14 +128,15 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
     // Platform places a start document at its value as it is now, and startAt returns it first: still
     // at the tie value proves the page continues where the last one ended. Moved (or deleted: the
     // query fails), fall back to the previous page's cursor — the block's start once the trail is empty.
-    // A "not found" error carries no proof, so a deletion is confirmed with a proven read; anything
-    // else fails the poll visibly rather than re-reading the same page forever.
+    // A "not found" error carries no proof, so a deletion is confirmed with a proven read; otherwise
+    // the page is asked for once more, then the poll fails visibly rather than loop on a lie.
     while (!page) {
       const at = trail[trail.length - 1]
       const got = await query().catch(async (e) => {
         if (!at || !/not found/i.test(String((e as { message?: unknown })?.message ?? e))) throw e
-        if (await getDoc(type, at) !== null) throw e
-        return null
+        if (await getDoc(type, at) === null) return null
+        // It exists: a lagging node, or a lie. Ask once more; a second "not found" fails the poll.
+        return query()
       })
       if (got && !at) page = got
       else if (got && got.docs[0]?.id === at && value(got.docs[0]) === from) {
