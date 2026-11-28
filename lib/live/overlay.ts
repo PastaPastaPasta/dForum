@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react'
 import type { RawDoc } from '@/lib/forum/types'
 import { archiveId, archiveRef, byEffective, isHidden, mergeDocs, str, type ArchiveRef } from '@/lib/forum/model'
-import { getDoc, queryPage } from './platform'
+import { getDoc, moderationEnabled, queryPage } from './platform'
 
 const OVERLAP_MS = 10 * 60_000
 const POLL_MS = 45_000
@@ -105,24 +105,24 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
   // would be re-read forever); once caught up, re-read a short overlap for late-indexed writes.
   let from = prev?.capped ? prev.at : Math.max(since, (prev?.at ?? since) - STEP_OVERLAP_MS)
   const docs: RawDoc[] = []
+  const value = (d: RawDoc) => (field === '$moderatedAt' ? d.moderatedAt : d.updatedAt) ?? 0
+  // The parked id is resolved by Platform against the document as it is now: unless it still has the
+  // parked value before and after the first page is read, resume from that value without it
+  // (re-reading part of a tie block is harmless; skipping past a moved document is not).
+  const parkedAt = async (id: string) => { const d = await getDoc(type, id).catch(() => null); return d ? value(d) : NaN }
   let tieAfter: string | undefined = prev?.capped ? prev.after : undefined
-  // The parked id is resolved by Platform against the document as it is now: if it was deleted or
-  // edited since, resume from its value without it (re-reading part of a tie block is harmless).
-  if (tieAfter) {
-    const parked = await getDoc(type, tieAfter).catch(() => null)
-    if (!parked || ((field === '$moderatedAt' ? parked.moderatedAt : parked.updatedAt) ?? 0) !== from) tieAfter = undefined
-  }
+  if (tieAfter && await parkedAt(tieAfter) !== from) tieAfter = undefined
+  const query = () => queryPage(type, { where: [[field, '>=', from]], orderBy: [[field, 'asc']], startAfter: tieAfter })
   let truncated = true
   for (let i = 0; i < MAX_PAGES; i++) {
-    const page = await queryPage(type, { where: [[field, '>=', from]], orderBy: [[field, 'asc']], startAfter: tieAfter })
-      .catch((e) => {
-        // Deleted between the check and the query: retry the page without it.
-        if (tieAfter && /not found/i.test(String((e as { message?: unknown })?.message ?? e))) { tieAfter = undefined; return queryPage(type, { where: [[field, '>=', from]], orderBy: [[field, 'asc']] }) }
-        throw e
-      })
+    const resumed = i === 0 ? tieAfter : undefined
+    let page = await query().catch((e) => {
+      if (tieAfter && /not found/i.test(String((e as { message?: unknown })?.message ?? e))) { tieAfter = undefined; return query() }
+      throw e
+    })
+    if (resumed && tieAfter && await parkedAt(resumed) !== from) { tieAfter = undefined; page = await query() }
     docs.push(...page.docs)
     if (!page.full || !page.docs.length) { truncated = false; break }
-    const value = (d: RawDoc) => (field === '$moderatedAt' ? d.moderatedAt : d.updatedAt) ?? 0
     const last = value(page.docs[page.docs.length - 1])
     // A page all of one value: continue inside that tie block (and park at its value, so a resume
     // can check the parked document still has it).
@@ -142,17 +142,13 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
 type Scan = Awaited<ReturnType<typeof scan>>
 const EMPTY_SCAN: Scan = { docs: [], truncated: false, capped: false, next: [] }
 
-// Contracts without moderation have no $moderatedAt index; stop asking once that's clear.
-let moderationIndexes = true
+// Contracts without moderation have no $moderatedAt index. Decided from the proof-verified contract,
+// never from an error's text (one bad node could otherwise switch moderation updates off).
+let moderationIndexes: Promise<boolean> | null = null
+const contractModerated = () => (moderationIndexes ??= moderationEnabled().catch((e) => { moderationIndexes = null; throw e }))
 
 async function delta(type: string, moderated: boolean) {
-  const mod = moderated && moderationIndexes
-    ? scan(type, '$moderatedAt').catch((e) => {
-        if (/non indexed|not indexed|no index/i.test(String((e as { message?: unknown })?.message ?? e))) moderationIndexes = false
-        else throw e
-        return EMPTY_SCAN
-      })
-    : Promise.resolve(EMPTY_SCAN)
+  const mod = moderated && await contractModerated() ? scan(type, '$moderatedAt') : Promise.resolve(EMPTY_SCAN)
   const [a, b] = await Promise.all([scan(type, '$updatedAt'), mod])
   return { docs: [...a.docs, ...b.docs], truncated: a.truncated || b.truncated, capped: a.capped || b.capped, next: [...a.next, ...b.next] }
 }

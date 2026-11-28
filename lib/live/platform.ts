@@ -66,3 +66,11 @@ export async function getDoc(type: string, id: string): Promise<RawDoc | null> {
   const doc = await sdk.documents.get(CONTRACT_ID, type, id)
   return doc ? toRaw(doc as never) : null
 }
+
+/** Whether the contract has native moderation ($moderatedAt indexes), from the proof-verified contract. */
+export async function moderationEnabled(): Promise<boolean> {
+  const { getRoster } = await import('@/lib/services/moderation-service')
+  const roster = await getRoster()
+  if (!roster) throw new Error('contract not readable')
+  return roster.mode !== null
+}

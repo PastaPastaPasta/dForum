@@ -6,11 +6,14 @@ import { deltaChanges, newPosts } from '@/lib/forum/live-merge'
 const SNAP = 1_000_000_000
 const doc = (id: string, ownerId: string, createdAt: number, p: Record<string, unknown>): RawDoc =>
   ({ id, ownerId, revision: 1, createdAt, updatedAt: createdAt, p })
-const store: { posts: RawDoc[]; threads: RawDoc[] } = { posts: [], threads: [] }
+const store: { posts: RawDoc[]; threads: RawDoc[]; moderated?: boolean; onQuery?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string }) => void; queries?: string[] } = { posts: [], threads: [] }
 
 vi.mock('@/lib/live/platform', () => ({
+  moderationEnabled: async () => store.moderated ?? true,
   getDoc: async (type: string, id: string) => (type === 'post' ? store.posts : store.threads).find((d) => d.id === id) ?? null,
   queryPage: async (type: string, opts: { where?: Array<[string, string, unknown]>; orderBy?: Array<[string, string]>; limit?: number; startAfter?: string }) => {
+    store.onQuery?.(type, opts)
+    store.queries?.push(String(opts.where?.[0]?.[0]))
     let docs = type === 'post' ? store.posts : type === 'thread' ? store.threads : []
     for (const [f, op, v] of opts.where ?? []) {
       if (f === '$updatedAt' && op === '>=') docs = docs.filter((d) => d.updatedAt >= (v as number))
@@ -115,7 +118,7 @@ describe('overlay archive detection', () => {
 })
 
 describe('overlay tie blocks', () => {
-  beforeEach(() => { vi.resetModules(); store.posts = []; store.threads = [] })
+  beforeEach(() => { vi.resetModules(); store.posts = []; store.threads = []; store.onQuery = undefined; store.moderated = undefined; store.queries = undefined })
   const block = () => {
     store.threads.push(doc('BLK', 'spam', SNAP + 1, { forumId: 'F', title: 'block' }))
     for (let i = 0; i < 1500; i++) store.posts.push(doc(`K${String(i).padStart(4, '0')}`, 'spam', SNAP + 5000, { threadId: 'BLK', forumId: 'F', body: 'k' }))
@@ -143,5 +146,35 @@ describe('overlay tie blocks', () => {
     const state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
     expect(state.posts.some((p) => p.id === 'AOPEN')).toBe(true)
     expect(state.truncated).toBe(false)
+  })
+  it('re-reads the block when the parked document moves while the page is read', async () => {
+    block()
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    await overlay.refreshLive()
+    // A moderator edit moves the parked post after the resume check, before the query resolves it.
+    store.onQuery = (type, opts) => {
+      if (type !== 'post' || !opts.startAfter) return
+      const parked = store.posts.find((d) => d.id === opts.startAfter)
+      if (parked) parked.updatedAt = SNAP + 600_000
+      store.onQuery = undefined
+    }
+    store.posts.push(doc('ZLATER', 'bob', SNAP + 600_001, { threadId: 'BLK', forumId: 'F', body: 'z' }))
+    for (let i = 0; i < 5; i++) await overlay.refreshLive()
+    const state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
+    expect(state.posts.filter((p) => p.id.startsWith('K'))).toHaveLength(1500)
+    expect(state.truncated).toBe(false)
+  })
+  it('skips moderation scans only when the contract has no moderation', async () => {
+    block()
+    store.moderated = false
+    store.queries = []
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    await overlay.refreshLive()
+    expect(store.queries).not.toContain('$moderatedAt')
+    expect(store.queries).toContain('$updatedAt')
   })
 })
