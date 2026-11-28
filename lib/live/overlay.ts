@@ -7,7 +7,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import type { RawDoc } from '@/lib/forum/types'
-import { isHidden, mergeDocs, str } from '@/lib/forum/model'
+import { archiveRef, byEffective, isArchive, isHidden, mergeDocs, str, type ArchiveRef } from '@/lib/forum/model'
 import { getDoc, queryPage } from './platform'
 
 const OVERLAP_MS = 10 * 60_000
@@ -49,6 +49,7 @@ const headsFetched = new Map<string, number>()
 const headsPending = new Set<string>()
 // Bumped when `since` changes, so a poll started before can't write back stale cursors.
 let generation = 0
+let failures = 0
 const HEAD_WORKERS = 6
 // Bounded per poll so a flood of touched threads can't delay every update; the rest stay pending
 // (judged as unknown, which fails closed) and load over the next polls.
@@ -59,36 +60,43 @@ const HEAD_DEADLINE_MS = 10_000
 const HEADS_BUDGET_MS = 20_000
 const HEAD_MAX_PAGES = 6 // 5 + 5 × 100 posts
 
-/** A thread's opening post (its owner's first post), found by paging the thread. Only that post is
- * kept (the rule needs nothing else, and heads stay in memory all session). The cutoff is its
- * createdAt; Infinity when the thread ended without one (no opening post: unlisted); NaN when the
- * cap ran out first (no evidence: new replies wait, the snapshot's listing stands). Imported threads
- * order by original date, so for those the whole thread is read and the earliest by that date wins;
- * past the cap they fall back to their chain-first post. */
+/** A thread's opening post, found by paging the thread; only that post is kept (the rule needs
+ * nothing else, and heads stay in memory all session). The cutoff is its createdAt; Infinity when
+ * the thread ended without one (no opening post: unlisted); NaN when the cap ran out first (no
+ * evidence: new replies wait, the snapshot's listing stands). Threads of the trusted archivist order
+ * by original date as the snapshot does, so for those the whole thread is read; anyone else's thread
+ * opens with its owner's first post in chain order, whatever `orig*` fields it carries. */
 async function loadHead(thread: RawDoc, stop: { aborted: boolean }): Promise<{ docs: RawDoc[]; cutoff: number }> {
-  const archive = thread.p.origId !== undefined
+  const ref = await archiveSettings()
+  const archive = isArchive(thread, ref)
+  const earlier = byEffective(ref)
   let best: RawDoc | undefined
-  let first: RawDoc | undefined
   let startAfter: string | undefined
   for (let i = 0; i < HEAD_MAX_PAGES; i++) {
     if (stop.aborted) throw new Error('aborted')
     // The opening post is nearly always first: a small first page, then full pages.
     const limit = i === 0 ? HEAD_FIRST_PAGE : HEAD_PAGE
     const page = await queryPage('post', { where: [['threadId', '==', thread.id]], orderBy: [['$createdAt', 'asc']], limit, startAfter })
-    first ??= page.docs[0]
     for (const p of page.docs) {
       if (p.ownerId !== thread.ownerId) continue
       if (!archive) return { docs: [p], cutoff: p.createdAt }
-      if (!best || origAt(p) < origAt(best)) best = p
+      if (!best || earlier(p, best) < 0) best = p
     }
     if (!page.full || !page.last) return best ? { docs: [best], cutoff: Infinity } : { docs: [], cutoff: Infinity }
     startAfter = page.last
   }
-  if (archive && first?.ownerId === thread.ownerId) return { docs: [first], cutoff: first.createdAt }
   return { docs: [], cutoff: NaN }
 }
 
-const origAt = (p: RawDoc) => (typeof p.p.origCreatedAt === 'number' ? p.p.origCreatedAt : p.createdAt)
+// The archive reference (forumSettings), read once per session; a failed read fails the head loads
+// that need it (they stay pending and fail closed).
+let archivePromise: Promise<ArchiveRef> | null = null
+function archiveSettings(): Promise<ArchiveRef> {
+  archivePromise ??= queryPage('forumSettings', { where: [['key', '==', 'main']], orderBy: [['key', 'asc']], limit: 1 })
+    .then((r) => archiveRef((r.docs[0]?.p ?? {}) as { archiveOwnerId?: string; archiveTrustUntil?: number }))
+    .catch((e) => { archivePromise = null; throw e })
+  return archivePromise
+}
 
 const STEP_OVERLAP_MS = 2 * 60_000
 const MAX_PAGES = 10
@@ -225,13 +233,16 @@ export function refreshLive(): Promise<void> {
         truncated: threads.truncated || posts.truncated || reactions.truncated || profiles.truncated,
         updatedAt: Date.now(),
       })
+      failures = 0
       for (const [key, value] of [...threads.next, ...posts.next, ...reactions.next, ...profiles.next]) cursors.set(key, value)
       for (const [id, cutoff] of cutoffs) { headsFetched.set(id, cutoff); headsPending.delete(id) }
       // A capped poll, or heads still pending, resumes right away until it has caught up.
       const capped = threads.capped || posts.capped || reactions.capped || profiles.capped
       if (capped || (headsPending.size && cutoffs.size)) setTimeout(() => void refreshLive(), 1500)
     } catch {
-      set({ status: state.status === 'live' ? 'live' : 'offline' })
+      // A few failed polls in a row: say so, rather than showing stale data as live.
+      failures++
+      set({ status: state.status === 'live' && failures < 3 ? 'live' : 'offline' })
     } finally {
       inflight = null
     }

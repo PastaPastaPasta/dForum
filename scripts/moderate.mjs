@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { EvoSDK, IdentitySigner } from '@dashevo/evo-sdk';
+import { archiveRef, isArchive, threadPosts } from '../lib/forum/model.ts';
 import { redactWif } from './lib/redact.mjs';
 
 const { values: o, positionals: [action, type, id] } = parseArgs({ allowPositionals: true, options: {
@@ -53,6 +54,11 @@ try {
       const post = (await sdk.documents.get(contractId, 'post', id))?.toJSON();
       const thread = post && (await sdk.documents.get(contractId, 'thread', post.threadId))?.toJSON();
       if (thread && thread.modState == null) {
+        // Only the trusted archivist's threads order by original date (anyone can set orig* fields).
+        const settings = [...(await sdk.documents.query({ dataContractId: contractId, documentTypeName: 'forumSettings', where: [['key', '==', 'main']], orderBy: [['key', 'asc']], limit: 1 })).values()].find(Boolean)?.toJSON() ?? {};
+        const ref = archiveRef(settings);
+        const raw = (j) => ({ id: j.$id, ownerId: j.$ownerId, revision: Number(j.$revision ?? 1), createdAt: Number(j.$createdAt), updatedAt: Number(j.$updatedAt ?? j.$createdAt), p: j });
+        const imported = isArchive(raw(thread), ref);
         let opening = null;
         const all = [];
         let startAfter;
@@ -62,14 +68,14 @@ try {
           const docs = [...res.values()].filter(Boolean).map((d) => d.toJSON());
           all.push(...docs);
           // Imported threads order by original date: read the whole thread for those.
-          if (thread.origId == null) opening = docs.find((d) => d.$ownerId === thread.$ownerId) ?? null;
+          if (!imported) opening = docs.find((d) => d.$ownerId === thread.$ownerId) ?? null;
           if (docs.length < 100) { complete = true; break; }
           startAfter = docs[docs.length - 1].$id;
         }
         // An imported thread too long to read in full can't be judged: hide it (fail closed).
-        if (thread.origId != null && complete) {
-          const own = all.filter((d) => d.$ownerId === thread.$ownerId).sort((a, b) => (a.origCreatedAt ?? a.$createdAt) - (b.origCreatedAt ?? b.$createdAt));
-          opening = own[0] ?? null;
+        if (imported && complete) {
+          const view = threadPosts(raw(thread), all.map(raw), ref);
+          opening = view.opening ? all.find((d) => d.$id === view.opening.id) : null;
         }
         if (!opening || opening.$id === id) {
           await sdk.contracts.moderatorChangeDocumentFields({ identity, contractId, documentTypeName: 'thread', documentId: thread.$id, fields: { modState: 1 }, signer, reason: reason ?? { text: 'Opening post deleted' } });

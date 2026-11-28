@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ExternalLink, EyeOff, Lock, Pin, ShieldCheck, Trash2, ArrowRightLeft, Eye, Unlock, Flag, Gavel, ScrollText, Search } from 'lucide-react'
 import type { RawDoc } from '@/lib/forum/types'
-import { excerpt, isHidden, memberLabel, num, postBody, str, threadForumId, threadPosts } from '@/lib/forum/model'
+import { archiveRef, excerpt, isArchive, isHidden, memberLabel, num, postBody, str, threadForumId, threadPosts } from '@/lib/forum/model'
 import { REPORT_REASONS } from '@/lib/forum/actions'
 import { getDoc, queryAll, queryPage } from '@/lib/live/platform'
 import { refreshLive } from '@/lib/live/overlay'
@@ -350,7 +350,11 @@ function Content({ act, busy, forums, moderatorId, openMember }: PanelProps) {
                   // Removing an opening post would make the author's next post the opening one and relist
                   // the thread, so the thread is hidden with it.
                   if (doc.type === 'post' && thread && !isHidden(thread)) {
-                    // Page to the owner's first post; if it can't be found, hide anyway (fail closed).
+                    // Page to the opening post; if it can't be found, hide anyway (fail closed). Only the
+                    // trusted archivist's threads order by original date (anyone can set orig* fields).
+                    const settings = await queryPage('forumSettings', { where: [['key', '==', 'main']], orderBy: [['key', 'asc']], limit: 1 })
+                    const ref = archiveRef((settings.docs[0]?.p ?? {}) as { archiveOwnerId?: string; archiveTrustUntil?: number })
+                    const imported = isArchive(thread, ref)
                     let opening: RawDoc | null = null
                     const all: RawDoc[] = []
                     let startAfter: string | undefined
@@ -358,13 +362,13 @@ function Content({ act, busy, forums, moderatorId, openMember }: PanelProps) {
                     for (let i = 0; i < 5 && !opening; i++) {
                       const page = await queryPage('post', { where: [['threadId', '==', thread.id]], orderBy: [['$createdAt', 'asc']], limit: 100, startAfter })
                       // Imported threads order by original date: read the whole thread for those.
-                      if (thread.p.origId === undefined) opening = threadPosts(thread, page.docs).opening
+                      if (!imported) opening = threadPosts(thread, page.docs).opening
                       else all.push(...page.docs)
                       if (!page.full || !page.last) { complete = true; break }
                       startAfter = page.last
                     }
                     // An imported thread too long to read in full can't be judged: hide it (fail closed).
-                    if (thread.p.origId !== undefined) opening = complete ? threadPosts(thread, all, thread.ownerId).opening : null
+                    if (imported) opening = complete ? threadPosts(thread, all, ref).opening : null
                     if (!opening || opening.id === doc.doc.id) {
                       await changeDocumentFields(m, 'thread', thread.id, { modState: 1 }, reason || 'Opening post deleted')
                     }

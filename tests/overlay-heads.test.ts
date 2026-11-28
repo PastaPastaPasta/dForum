@@ -96,3 +96,20 @@ describe('overlay scan resume', () => {
     expect(state.posts.some((p) => p.id === 'ROPEN')).toBe(true)
   })
 })
+
+describe('overlay archive detection', () => {
+  beforeEach(() => { vi.resetModules(); store.posts = []; store.threads = [] })
+  it('ignores orig* fields on a member thread: the chain-first owner post is the opening post', async () => {
+    store.threads.push(doc('FAKE', 'mallory', SNAP - 86_400_000, { forumId: 'F', title: 'fake archive', origId: 1, origCreatedAt: 1 }))
+    const d = { ...doc('D', 'mallory', SNAP - 86_399_999, { threadId: 'FAKE', forumId: 'F', body: 'abuse', origId: 2, origCreatedAt: 1000 }), moderatedAt: SNAP + 10, p: { threadId: 'FAKE', forumId: 'F', body: 'abuse', origId: 2, origCreatedAt: 1000, modState: 1 } }
+    store.posts.push(d, doc('E', 'mallory', SNAP - 86_399_998, { threadId: 'FAKE', forumId: 'F', body: 'cover', origId: 3, origCreatedAt: 1 }))
+    store.posts.push(doc('BUMP', 'mallory', SNAP + 20, { threadId: 'FAKE', forumId: 'F', body: 'bump' }))
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    await overlay.refreshLive()
+    const state = hook.get?.() as { threads: RawDoc[]; posts: RawDoc[]; heads: Record<string, number> }
+    expect(state.heads.FAKE).toBe(SNAP - 86_399_999)
+    expect(newPosts(state, { snapshotAt: SNAP })).toHaveLength(0)
+  })
+})
