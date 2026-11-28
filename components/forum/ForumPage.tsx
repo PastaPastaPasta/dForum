@@ -17,7 +17,11 @@ import { Pagination } from '@/components/ui/Pagination'
 import { ThreadList } from './ThreadList'
 import { LastPostCell } from './ForumIndex'
 
-export function ForumPage({ forum, crumbs, subforums, threads, page, pages, names, ctx }: {
+/** Page 1 lists this forum's threads on later static pages by id prefix, to tell a thread moved
+ * here since the snapshot from one that was already here. */
+export const LATER_ID_CHARS = 12
+
+export function ForumPage({ forum, crumbs, subforums, threads, page, pages, names, later, ctx }: {
   forum: ForumView
   crumbs: Array<{ href: string; label: string }>
   subforums: ForumView[]
@@ -25,13 +29,16 @@ export function ForumPage({ forum, crumbs, subforums, threads, page, pages, name
   page: number
   pages: number
   names: Record<string, string>
+  later: string[]
   ctx: LiveContextProps
 }) {
   const { session } = useSession()
   const live = useLive(ctx.snapshotAt)
   const lc = toLiveContext(ctx)
-  // Threads moved here since the snapshot: summarised from their static files and listed live.
-  const movedIn = page === 1 ? movedInThreads(live, forum.id, lc).filter((t) => !threads.some((s) => s.id === t.id)) : []
+  // Threads moved here since the snapshot (not on any of its static pages): summarised from their
+  // static files and listed live.
+  const here = new Set([...threads.map((t) => t.id.slice(0, LATER_ID_CHARS)), ...later])
+  const movedIn = page === 1 ? movedInThreads(live, forum.id, lc).filter((t) => !here.has(t.id.slice(0, LATER_ID_CHARS))) : []
   const movedKey = movedIn.map((t) => t.id).join()
   const [movedFiles, setMovedFiles] = useState<Record<string, ThreadFile>>({})
   const [retry, setRetry] = useState(0)
@@ -60,11 +67,7 @@ export function ForumPage({ forum, crumbs, subforums, threads, page, pages, name
     // The file may be newer than this page's snapshot (a deploy mid-session): later posts are counted
     // by the live delta, so keep only what the snapshot covers.
     const posts = f?.posts.filter((p) => p.createdAt <= ctx.snapshotAt)
-    // Only threads the snapshot had in another forum: one that was here already (pinned, say) is on
-    // its static page.
-    // (A file newer than this page's snapshot may already show the move: then it was moderated after
-    // the page's snapshot, and still belongs here.)
-    if (!f || !posts || (f.forumId === forum.id && !((f.thread.moderatedAt ?? 0) > ctx.snapshotAt && f.thread.p.movedToForumId === forum.id))) return []
+    if (!f || !posts) return []
     return [summarizeThread(t, threadPosts(t, posts, ctx.archive), f.reactions, ctx.archive)]
   })
   const merged = mergeForumThreads([...threads, ...movedSummaries], forum.id, live, lc, page === 1)

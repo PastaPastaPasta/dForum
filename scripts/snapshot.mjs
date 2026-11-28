@@ -140,15 +140,23 @@ async function byValue(sdk, type, field, since) {
   const seen = new Map();
   let from = since;
   let tieAfter;
+  const valueOf = (d) => (field === '$moderatedAt' ? d.moderatedAt : d.updatedAt) ?? 0;
+  const query = () => withRetry(`${type} ${field} query`, () => sdk.documents.query({
+    dataContractId: CONTRACT_ID,
+    documentTypeName: type,
+    where: [[field, '>=', from]],
+    orderBy: [[field, 'asc']],
+    limit: PAGE,
+    ...(tieAfter ? { startAfter: tieAfter } : {}),
+  }));
   for (;;) {
-    const res = await withRetry(`${type} ${field} query`, () => sdk.documents.query({
-      dataContractId: CONTRACT_ID,
-      documentTypeName: type,
-      where: [[field, '>=', from]],
-      orderBy: [[field, 'asc']],
-      limit: PAGE,
-      ...(tieAfter ? { startAfter: tieAfter } : {}),
-    }));
+    let res = await query();
+    // Platform places startAfter at the cursor document's value as it is now: if it was edited or
+    // deleted while the page was read, redo the page from the tie value without it.
+    if (tieAfter) {
+      const parked = await withRetry(`${type} cursor`, () => sdk.documents.get(CONTRACT_ID, type, tieAfter));
+      if (!parked || valueOf(toRaw(parked)) !== from) { tieAfter = undefined; res = await query(); }
+    }
     const docs = [];
     let lastKey;
     for (const [key, doc] of res) {
@@ -157,9 +165,8 @@ async function byValue(sdk, type, field, since) {
     }
     for (const d of docs) seen.set(d.id, d);
     if (res.size < PAGE || !docs.length) break;
-    const valueOf = (d) => (field === '$moderatedAt' ? d.moderatedAt : d.updatedAt) ?? 0;
     const last = valueOf(docs[docs.length - 1]);
-    if (last === valueOf(docs[0])) { tieAfter = lastKey; continue }
+    if (last === valueOf(docs[0])) { tieAfter = lastKey; from = last; continue }
     tieAfter = undefined;
     from = last;
   }

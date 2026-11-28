@@ -6,17 +6,21 @@ import { deltaChanges, newPosts } from '@/lib/forum/live-merge'
 const SNAP = 1_000_000_000
 const doc = (id: string, ownerId: string, createdAt: number, p: Record<string, unknown>): RawDoc =>
   ({ id, ownerId, revision: 1, createdAt, updatedAt: createdAt, p })
-const store: { posts: RawDoc[]; threads: RawDoc[]; moderated?: boolean; onQuery?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string }) => void; queries?: string[] } = { posts: [], threads: [] }
+const store: { posts: RawDoc[]; threads: RawDoc[]; moderated?: boolean; getDocFails?: boolean; onQuery?: (type: string, opts: { where?: Array<[string, string, unknown]>; startAfter?: string }) => void; queries?: string[] } = { posts: [], threads: [] }
 
 vi.mock('@/lib/live/platform', () => ({
   moderationEnabled: async () => store.moderated ?? true,
-  getDoc: async (type: string, id: string) => (type === 'post' ? store.posts : store.threads).find((d) => d.id === id) ?? null,
+  getDoc: async (type: string, id: string) => {
+    if (store.getDocFails) throw new Error('unavailable')
+    return (type === 'post' ? store.posts : store.threads).find((d) => d.id === id) ?? null
+  },
   queryPage: async (type: string, opts: { where?: Array<[string, string, unknown]>; orderBy?: Array<[string, string]>; limit?: number; startAfter?: string }) => {
     store.onQuery?.(type, opts)
-    store.queries?.push(String(opts.where?.[0]?.[0]))
+    store.queries?.push(`${type}:${opts.where?.map((w) => w[0] + w[1]).join('&')}`)
     let docs = type === 'post' ? store.posts : type === 'thread' ? store.threads : []
     for (const [f, op, v] of opts.where ?? []) {
       if (f === '$updatedAt' && op === '>=') docs = docs.filter((d) => d.updatedAt >= (v as number))
+      else if (f === '$updatedAt' && op === '>') docs = docs.filter((d) => d.updatedAt > (v as number))
       else if (f === '$moderatedAt') docs = []
       else if (f === 'threadId') docs = docs.filter((d) => d.p.threadId === v)
       else if (f === '$id') docs = docs.filter((d) => (v as string[]).includes(d.id))
@@ -118,7 +122,10 @@ describe('overlay archive detection', () => {
 })
 
 describe('overlay tie blocks', () => {
-  beforeEach(() => { vi.resetModules(); store.posts = []; store.threads = []; store.onQuery = undefined; store.moderated = undefined; store.queries = undefined })
+  beforeEach(() => { vi.resetModules(); store.posts = []; store.threads = []; store.onQuery = undefined; store.moderated = undefined; store.queries = undefined; store.getDocFails = undefined
+    ;(globalThis as { window?: unknown }).window = {}
+    ;(globalThis as { document?: unknown }).document = { visibilityState: 'hidden', addEventListener() {} }
+  })
   const block = () => {
     store.threads.push(doc('BLK', 'spam', SNAP + 1, { forumId: 'F', title: 'block' }))
     for (let i = 0; i < 1500; i++) store.posts.push(doc(`K${String(i).padStart(4, '0')}`, 'spam', SNAP + 5000, { threadId: 'BLK', forumId: 'F', body: 'k' }))
@@ -174,7 +181,50 @@ describe('overlay tie blocks', () => {
     overlay.useLive(SNAP)
     hook.sub?.(() => undefined)
     await overlay.refreshLive()
-    expect(store.queries).not.toContain('$moderatedAt')
-    expect(store.queries).toContain('$updatedAt')
+    expect(store.queries?.some((q) => q.includes('$moderatedAt'))).toBe(false)
+    expect(store.queries?.some((q) => q.includes('$updatedAt'))).toBe(true)
+  })
+  it('moves past a tie page whose last document is edited during the next page', async () => {
+    block()
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    store.onQuery = (type, opts) => {
+      if (type !== 'post' || opts.startAfter !== 'K0299') return
+      const parked = store.posts.find((d) => d.id === 'K0299')
+      if (parked) parked.updatedAt = SNAP + 600_000
+      store.onQuery = undefined
+    }
+    store.posts.push(doc('ZLATER', 'bob', SNAP + 600_001, { threadId: 'BLK', forumId: 'F', body: 'z' }))
+    for (let i = 0; i < 6; i++) await overlay.refreshLive()
+    const state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
+    expect(state.posts.filter((p) => p.id.startsWith('K'))).toHaveLength(1500)
+    expect(state.truncated).toBe(false)
+  })
+  it('keeps resuming a big tie block when the parked document cannot be read', async () => {
+    block()
+    store.getDocFails = true
+    store.posts.push(doc('ZLATER', 'bob', SNAP + 600_001, { threadId: 'BLK', forumId: 'F', body: 'z' }))
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    for (let i = 0; i < 4; i++) await overlay.refreshLive()
+    const state = hook.get?.() as { posts: RawDoc[] }
+    expect(state.posts.some((p) => p.id === 'ZLATER')).toBe(true)
+  })
+  it('re-reads a big overlap once, without reporting truncation, then only asks for newer', async () => {
+    block()
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    for (let i = 0; i < 4; i++) await overlay.refreshLive()
+    const seen: boolean[] = []
+    store.queries = []
+    for (let i = 0; i < 6; i++) { await overlay.refreshLive(); seen.push((hook.get?.() as { truncated: boolean }).truncated) }
+    expect(seen).not.toContain(true)
+    const before = store.queries.length
+    for (let i = 0; i < 3; i++) await overlay.refreshLive()
+    // Settled: one query per scanned type and field, no re-read of the 1,500-post block.
+    expect(store.queries.length - before).toBeLessThanOrEqual(3 * 7)
   })
 })

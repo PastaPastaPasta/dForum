@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { THREADS_PER_PAGE } from '@/lib/forum/types'
 import { childForums } from '@/lib/forum/model'
 import { site, forumBySlug, forumFile, memberNames, liveContext } from './site-data'
-import { ForumPage } from '@/components/forum/ForumPage'
+import { ForumPage, LATER_ID_CHARS } from '@/components/forum/ForumPage'
 
 export function forumParams(withPages: boolean) {
   const s = site()
@@ -46,6 +46,6 @@ export function ForumRoute({ slug, n = 1 }: { slug: string; n?: number }) {
   const names = memberNames([...threads.flatMap((t) => [t.ownerId, t.lastPostAuthorId]), ...subforums.map((f) => f.lastPost?.authorId ?? '')])
   return (
     <ForumPage forum={forum} crumbs={crumbs} subforums={subforums} threads={threads} page={n} pages={pages} names={names}
-      ctx={liveContext()} />
+      later={n === 1 ? all.slice(THREADS_PER_PAGE).map((t) => t.id.slice(0, LATER_ID_CHARS)) : []} ctx={liveContext()} />
   )
 }
