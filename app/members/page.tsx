@@ -19,7 +19,7 @@ export default function Members() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Members</h1>
+        <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Members</h1>
         <p className="mt-1 text-ink-2">{list.length.toLocaleString('en-US')} members have posted or set up a profile. Members are Dash identities; anyone with a Dash wallet can join.</p>
       </div>
       {staff.length > 0 && (

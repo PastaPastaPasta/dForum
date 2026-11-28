@@ -38,7 +38,7 @@ export default function ModerationPage() {
 function Gate({ title, body }: { title: string; body: string }) {
   return (
     <div className="panel mx-auto max-w-md p-8 text-center">
-      <h1 className="text-xl font-semibold">{title}</h1>
+      <h1 className="display text-2xl">{title}</h1>
       <p className="mt-2 text-ink-2">{body}</p>
     </div>
   )
@@ -86,7 +86,7 @@ function Console() {
   if (!key.moderator) {
     return (
       <div className="mx-auto max-w-lg space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Moderation</h1>
+        <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Moderation</h1>
         <form className="panel space-y-3 p-5" onSubmit={(e) => { e.preventDefault(); const w = wif; setWif(''); void key.unlock(identityId.trim(), w) }}>
           <p className="text-sm text-ink-2">Moderation actions are signed with your identity&apos;s CRITICAL key. It stays in this tab and is cleared when you lock the console, hide the tab, or stay idle for 10 minutes.</p>
           <label className="block text-sm font-medium">Moderator identity
@@ -110,7 +110,7 @@ function Console() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Moderation</h1>
+        <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Moderation</h1>
         <span className="flex items-center gap-1.5 rounded-md bg-live/10 px-2 py-1 text-sm text-live"><ShieldCheck className="h-4 w-4" />Signing as {memberLabel(key.moderator.identityId)}</span>
         <button type="button" className="btn btn-quiet ml-auto" onClick={key.lock}><Lock className="h-4 w-4" />Lock console</button>
       </div>

@@ -11,7 +11,7 @@ export default function Page() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">What&apos;s new</h1>
+        <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">What&apos;s new</h1>
         <p className="mt-1 text-ink-2">Threads with the latest replies across every forum.</p>
       </div>
       <WhatsNew threads={threads} ctx={liveContext()}

@@ -66,56 +66,55 @@ export function PostCard({ post, n, threadId, name, member, role, archive, sourc
 
   return (
     <article id={`post-${post.id}`} aria-label={`Post #${n} by ${displayName}`}
-      className={`panel scroll-mt-20 overflow-hidden md:grid md:grid-cols-[11rem_1fr] ${imported ? 'border-l-4 border-l-archive/70' : ''}`}>
+      className="grid scroll-mt-24 grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3.5 px-4 py-5 sm:grid-cols-[2.75rem_minmax(0,1fr)] sm:gap-x-4 sm:px-6">
       <h2 id={`h-${post.id}`} className="sr-only">Post #{n} by {displayName}</h2>
-      <aside data-pagefind-ignore className={`flex items-center gap-3 border-b border-rule px-4 py-3 md:flex-col md:items-center md:border-b-0 md:border-r md:py-5 md:text-center ${imported ? 'bg-archive-wash/60' : 'bg-sunk/40'}`}>
-        <Avatar seed={post.ownerId + (imported ?? '')} name={displayName} src={member?.avatarUrl} size={56} archive={!!imported} />
-        <div className="min-w-0 md:w-full">
+      <div data-pagefind-ignore className="pt-0.5">
+        {imported ? (
+          <Avatar seed={post.ownerId + imported} name={displayName} size={44} archive />
+        ) : (
+          <Link href={`/u/${post.ownerId}/`} tabIndex={-1} aria-hidden><Avatar seed={post.ownerId} name={displayName} src={member?.avatarUrl} size={44} /></Link>
+        )}
+      </div>
+      <div className="min-w-0 max-sm:contents sm:flex sm:flex-col">
+        <header data-pagefind-ignore className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 self-center text-sm sm:self-auto">
           {imported ? (
-            <p id={`post-${post.id}-author`} className="truncate font-semibold text-archive">{imported}</p>
+            <p id={`post-${post.id}-author`} className="max-w-full truncate font-semibold text-ink">{imported}</p>
           ) : (
-            <Link id={`post-${post.id}-author`} href={`/u/${post.ownerId}/`} className="block truncate font-semibold hover:text-dash">{displayName}</Link>
+            <Link id={`post-${post.id}-author`} href={`/u/${post.ownerId}/`} className="max-w-full truncate font-semibold text-ink hover:text-dash">{displayName}</Link>
           )}
           {imported ? (
-            <p className="text-xs text-ink-2">Imported member</p>
-          ) : (
-            <>
-              {(role || member?.title) && <p className="mt-0.5 text-xs font-semibold text-dash">{role ?? member?.title}</p>}
-              {member && (
-                <dl className="mt-1 hidden text-xs text-ink-2 md:block">
-                  <div><dt className="inline">Joined </dt><dd className="inline">{joinedFmt.format(member.joinedAt)}</dd></div>
-                  <div><dt className="inline">Messages </dt><dd className="inline tabnum">{member.posts.toLocaleString('en-US')}</dd></div>
-                </dl>
-              )}
-            </>
+            <span className="rounded-full bg-archive-wash px-2 text-xs font-medium leading-5 text-archive">Imported</span>
+          ) : (role || member?.title) ? (
+            <span className="rounded-full bg-brand/15 px-2 text-xs font-semibold leading-5 text-dash">{role ?? member?.title}</span>
+          ) : null}
+          {member && !imported && (
+            <span className="hidden text-xs text-ink-2 sm:inline">Joined {joinedFmt.format(member.joinedAt)}, {member.posts.toLocaleString('en-US')} {member.posts === 1 ? 'post' : 'posts'}</span>
           )}
-        </div>
-      </aside>
-      <div className="flex min-w-0 flex-col">
-        <header data-pagefind-ignore className="flex items-center gap-2 px-4 pt-3 text-sm text-ink-2 md:px-5">
-          <Time at={at} />
-          {imported && sourceUrl && origPostId && (
-            <a className="tap text-xs underline decoration-rule underline-offset-2 hover:text-dash" href={`${sourceUrl.replace(/\/?$/, '/')}posts/${origPostId}/`} rel="nofollow noopener" aria-label={`Original post by ${imported}`}>Original</a>
-          )}
-          {isEdited(post) && !retracted && !imported && <span className="flex items-center gap-1" title={`Edited ${new Date(post.updatedAt).toUTCString()}`}><History aria-hidden className="h-3.5 w-3.5" />Edited</span>}
-          {/* The post number is the permalink; clicking it also copies the link. */}
-          <a href={`/t/${threadId}/#post-${post.id}`} className="tap ml-auto inline-flex items-center gap-1 rounded px-1 tabnum hover:text-dash"
-            aria-label={copied ? `Link to post #${n} copied` : `Post #${n}: copy link`}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
-              e.preventDefault()
-              history.replaceState(null, '', `#post-${post.id}`)
-              void navigator.clipboard?.writeText(`${location.origin}/t/${threadId}/#post-${post.id}`).then(() => {
-                setCopied(true)
-                setTimeout(() => setCopied(false), 2000)
-              })
-            }}>
-            {copied ? <><Check aria-hidden className="h-3.5 w-3.5 text-live" /><span aria-hidden>Copied</span></> : <><Link2 aria-hidden className="h-3.5 w-3.5" />#{n}</>}
-          </a>
+          <span className="flex items-center gap-2.5 text-ink-2 sm:ml-auto">
+            <Time at={at} />
+            {imported && sourceUrl && origPostId && (
+              <a className="tap text-xs underline decoration-rule underline-offset-2 hover:text-dash" href={`${sourceUrl.replace(/\/?$/, '/')}posts/${origPostId}/`} rel="nofollow noopener" aria-label={`Original post by ${imported}`}>Original</a>
+            )}
+            {isEdited(post) && !retracted && !imported && <span className="flex items-center gap-1" title={`Edited ${new Date(post.updatedAt).toUTCString()}`}><History aria-hidden className="h-3.5 w-3.5" />Edited</span>}
+            {/* The post number is the permalink; clicking it also copies the link. */}
+            <a href={`/t/${threadId}/#post-${post.id}`} className="tap inline-flex items-center gap-1 rounded px-1 tabnum hover:text-dash"
+              aria-label={copied ? `Link to post #${n} copied` : `Post #${n}: copy link`}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+                e.preventDefault()
+                history.replaceState(null, '', `#post-${post.id}`)
+                void navigator.clipboard?.writeText(`${location.origin}/t/${threadId}/#post-${post.id}`).then(() => {
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 2000)
+                })
+              }}>
+              {copied ? <><Check aria-hidden className="h-3.5 w-3.5 text-live" /><span aria-hidden>Copied</span></> : <><Link2 aria-hidden className="h-3.5 w-3.5" />#{n}</>}
+            </a>
+          </span>
           <span className="sr-only" role="status">{copied ? 'Link copied' : ''}</span>
         </header>
 
-        <div className="flex-1 px-4 py-3 md:px-5">
+        <div className="mt-3 flex-1 max-sm:col-span-2 sm:mt-2">
           {hidden ? (
             <p className="flex items-center gap-2 text-sm text-ink-2"><EyeOff aria-hidden className="h-4 w-4" />Hidden by a moderator.</p>
           ) : retracted ? (
@@ -128,12 +127,12 @@ export function PostCard({ post, n, threadId, name, member, role, archive, sourc
             <Markdown source={postBody(post)} attachmentsFrom={imported && sourceUrl ? originOf(sourceUrl) : undefined} />
           )}
           {member?.signature && !hidden && !retracted && !editing && (
-            <div className="mt-4 border-t border-rule pt-2 text-sm text-ink-2"><Markdown source={member.signature} className="post-body !font-sans !text-sm" /></div>
+            <div className="mt-4 max-w-[70ch] border-t border-rule pt-2 text-sm text-ink-2"><Markdown source={member.signature} className="post-body !text-sm" /></div>
           )}
         </div>
         {/* No footer when there is nothing to do or show (logged-out readers of unreacted posts). */}
         {!editing && ((visible && (actions.canWrite || actions.canReport || Object.values(reactions).some((c) => c > 0))) || actions.staff) && (
-          <footer data-pagefind-ignore className="flex flex-wrap items-center gap-1 border-t border-rule px-2 py-1.5 md:px-3">
+          <footer data-pagefind-ignore className="-ml-2 mt-3 flex flex-wrap items-center gap-1 max-sm:col-span-2">
             {visible && <Reactions counts={reactions} mine={mine} canReact={actions.canWrite && !own} busy={busy} onReact={(k) => actions.onReact(post, k)} />}
             <div className="ml-auto flex flex-wrap items-center">
               {visible && <>
@@ -166,7 +165,7 @@ export function PostCard({ post, n, threadId, name, member, role, archive, sourc
           </footer>
         )}
         {reporting && (
-          <form className="space-y-2 border-t border-rule bg-sunk/40 px-4 py-3 text-sm md:px-5" onSubmit={async (e) => {
+          <form className="mt-3 space-y-2 rounded-lg bg-sunk/60 px-4 py-3 text-sm max-sm:col-span-2" onSubmit={async (e) => {
             e.preventDefault()
             if (await actions.onReport(post, reason, note)) { setReporting(false); setReported(true) }
           }}>

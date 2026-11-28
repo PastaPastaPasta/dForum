@@ -44,7 +44,7 @@ export function NewThread({ categories, forums }: { categories: CategoryView[]; 
   if (!session) {
     return (
       <div className="panel mx-auto max-w-md p-8 text-center">
-        <h1 className="text-xl font-semibold">Start a thread</h1>
+        <h1 className="display text-2xl">Start a thread</h1>
         <p className="mt-2 text-ink-2">Log in with your Dash wallet to post.</p>
         {LOGIN_AVAILABLE && <Link href="/login/?next=/new/" className="btn btn-primary mt-4">Log in with Dash</Link>}
       </div>
@@ -75,7 +75,7 @@ export function NewThread({ categories, forums }: { categories: CategoryView[]; 
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Start a thread</h1>
+      <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Start a thread</h1>
       <div className="grid gap-4 sm:grid-cols-[16rem_1fr]">
         <label className="block">
           <span className="text-sm font-medium">Forum</span>

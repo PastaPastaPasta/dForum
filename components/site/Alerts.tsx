@@ -24,7 +24,7 @@ export function Alerts() {
   if (!session) {
     return (
       <div className="panel mx-auto max-w-md p-8 text-center">
-        <h1 className="text-xl font-semibold">Alerts</h1>
+        <h1 className="display text-2xl">Alerts</h1>
         <p className="mt-2 text-ink-2">Log in to see replies and reactions to your posts.</p>
         {LOGIN_AVAILABLE && <Link href="/login/?next=/alerts/" className="btn btn-primary mt-4">Log in with Dash</Link>}
       </div>
@@ -32,7 +32,7 @@ export function Alerts() {
   }
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Alerts</h1>
+      <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Alerts</h1>
       {error && <p role="alert" className="text-danger">Couldn&apos;t load alerts from Dash Platform. Reload to try again.</p>}
       {!alerts && !error && <p role="status" className="text-ink-2">Loading alerts from Dash Platform…</p>}
       {alerts && alerts.length === 0 && <p className="panel px-4 py-6 text-center text-ink-2">No alerts in the last 60 days. Replies to your threads and reactions to your posts show up here.</p>}

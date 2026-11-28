@@ -342,6 +342,15 @@ try {
     if (!reactionRefusal) throw new Error('a reaction change in a locked thread was accepted')
     return { refusal: refusal.slice(0, 200), editRefusal: editRefusal.slice(0, 200), titleRefusal: titleRefusal.slice(0, 200), reactionRefusal: reactionRefusal.slice(0, 200) }
   })
+  await step('carol hides the test thread so it leaves the home page', async () => {
+    await carol.page.bringToFront()
+    await carol.page.getByRole('tab', { name: 'Content' }).click()
+    await carol.page.getByLabel('Thread or post link').fill(threadUrl)
+    await carol.page.getByRole('button', { name: 'Find' }).click()
+    await carol.page.getByTestId('moderation-target').filter({ hasText: `Hello from bob ${RUN}` }).waitFor({ timeout: 60_000 })
+    await carol.page.getByRole('button', { name: 'Hide', exact: true }).click()
+    await carol.page.getByText('Hide: done').waitFor({ timeout: WRITE_TIMEOUT })
+  })
   await step('pages hydrate without errors', async () => {
     if (hydrationErrors.length) throw new Error(`hydration failed: ${[...new Set(hydrationErrors)].join(', ')}`)
     return { checked: 'all pages visited in this run' }

@@ -7,8 +7,6 @@ import { archiveRef, excerpt, postBody, str, archiveAuthor, effectiveAt } from '
 import { deltaChanges, newPosts, toLiveContext, type LiveContextProps } from '@/lib/forum/live-merge'
 import { useLive } from '@/lib/live/overlay'
 import { useNames } from '@/lib/live/names'
-import { useSession } from '@/lib/session'
-import { LOGIN_AVAILABLE } from '@/lib/host'
 import { Time } from '@/components/ui/Time'
 import { Avatar } from '@/components/ui/Avatar'
 import { AuthorLink } from './AuthorLink'
@@ -16,7 +14,6 @@ import { AuthorLink } from './AuthorLink'
 type Latest = SiteFile['latestPosts'][number]
 
 export function HomeSidebar({ site, names, ctx }: { site: SiteFile; names: Record<string, string>; ctx: LiveContextProps }) {
-  const { session, ready } = useSession()
   const live = useLive(site.snapshotAt)
   const archive = useMemo(() => archiveRef(site.settings), [site.settings])
   // Excerpts are built only for the eight shown: during a backfill the delta holds thousands of posts.
@@ -40,64 +37,52 @@ export function HomeSidebar({ site, names, ctx }: { site: SiteFile; names: Recor
   const nameOf = useNames(names, latest.map((l) => l.authorId), live.profiles)
 
   return (
-    <aside className="grid content-start gap-5 md:grid-cols-2 xl:grid-cols-1" aria-label="Forum activity">
-      {ready && !session && LOGIN_AVAILABLE && (
-        <section className="panel p-4">
-          <h2 className="font-semibold">Join the discussion</h2>
-          <p className="mt-1 text-sm text-ink-2">Log in with your Dash wallet to start threads, reply and react. Your posts are stored on Dash Platform under your identity.</p>
-          <Link href="/login/" className="btn btn-primary mt-3 w-full">Log in with Dash</Link>
-        </section>
-      )}
-      <section className="panel">
-        <h2 className="flex items-center justify-between border-b border-rule px-4 py-2.5 font-semibold">
-          Latest posts
-          {live.status === 'live' && (
-            <span className="flex items-center gap-1.5 text-xs font-medium text-live"><span className="h-1.5 w-1.5 rounded-full bg-live" />{live.truncated ? 'Catching up' : 'Live'}</span>
+    <aside className="grid content-start gap-8 md:grid-cols-2 xl:grid-cols-1" aria-label="Forum activity">
+      <section aria-labelledby="latest-h">
+        <h2 id="latest-h" className="display mb-3 px-1 text-[1.4rem] leading-tight">Latest posts</h2>
+        <div className="panel overflow-hidden">
+          {latest.length === 0 ? (
+            <p className="px-4 py-3 text-sm text-ink-2">Nothing posted yet.</p>
+          ) : (
+            <ul className="divide-y divide-rule">
+              {latest.map((l) => {
+                const name = l.archiveAuthor ?? nameOf(l.authorId)
+                return (
+                  <li key={l.postId} className="flex gap-3 px-4 py-3">
+                    <Avatar seed={l.authorId + (l.archiveAuthor ?? '')} name={name} size={30} archive={!!l.archiveAuthor} />
+                    <div className="min-w-0 text-sm">
+                      <Link href={`/t/${l.threadId}/#post-${l.postId}`} className="tap-y line-clamp-2 font-semibold leading-snug hover:text-dash">{l.threadTitle || 'New reply'}</Link>
+                      <p className="mt-0.5 truncate text-ink-2"><AuthorLink id={l.authorId} name={name} archiveAuthor={l.archiveAuthor} className="text-ink-2" />, <Time at={l.at} /></p>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
           )}
-          {live.status === 'offline' && <span className="text-xs font-medium text-ink-2">Offline: showing the last index</span>}
-        </h2>
-        {latest.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-ink-2">Nothing posted yet.</p>
-        ) : (
-          <ul className="divide-y divide-rule">
-            {latest.map((l) => {
-              const name = l.archiveAuthor ?? nameOf(l.authorId)
-              return (
-                <li key={l.postId} className="flex gap-2.5 px-4 py-2.5">
-                  <Avatar seed={l.authorId + (l.archiveAuthor ?? '')} name={name} size={28} archive={!!l.archiveAuthor} />
-                  <div className="min-w-0 text-sm">
-                    <Link href={`/t/${l.threadId}/#post-${l.postId}`} className="tap-y line-clamp-2 font-medium hover:text-dash">{l.threadTitle || 'New reply'}</Link>
-                    <p className="text-ink-2"><AuthorLink id={l.authorId} name={name} archiveAuthor={l.archiveAuthor} className="text-ink-2" />, <Time at={l.at} /></p>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        <Link href="/whats-new/" className="block border-t border-rule px-4 py-2 text-sm text-dash hover:underline">All recent activity</Link>
+          <Link href="/whats-new/" className="block border-t border-rule px-4 py-2.5 text-sm font-medium text-dash hover:bg-sunk/60">All recent activity</Link>
+        </div>
       </section>
-      <section className="panel p-4 text-sm">
-        <h2 className="mb-2 font-semibold">Forum statistics</h2>
-        <dl className="grid grid-cols-[1fr_auto] gap-y-1">
-          <dt className="text-ink-2">Threads</dt><dd className="text-right tabnum">{site.stats.threads.toLocaleString('en-US')}</dd>
-          <dt className="text-ink-2">Messages</dt><dd className="text-right tabnum">{site.stats.posts.toLocaleString('en-US')}</dd>
-          <dt className="text-ink-2">Members</dt><dd className="text-right tabnum">{site.stats.members.toLocaleString('en-US')}</dd>
-          {site.newestMember && (<><dt className="text-ink-2">Newest member</dt><dd className="truncate text-right"><Link className="link" href={`/u/${site.newestMember.id}/`}>{site.newestMember.name}</Link></dd></>)}
-        </dl>
-        {site.stats.archivePosts > 0 && (
-          <p className="mt-3 border-t border-rule pt-3 text-ink-2">{site.stats.archivePosts.toLocaleString('en-US')} messages were imported from {site.settings.archiveSourceName ?? 'the previous forum'}.</p>
+      <div className="space-y-8">
+        {(site.newestMember || site.stats.archivePosts > 0) && (
+          <section aria-labelledby="about-h" className="px-1 text-sm text-ink-2">
+            <h2 id="about-h" className="mb-2 font-semibold text-ink">About this forum</h2>
+            {site.newestMember && <p>Newest member: <Link className="link" href={`/u/${site.newestMember.id}/`}>{site.newestMember.name}</Link></p>}
+            {site.stats.archivePosts > 0 && (
+              <p className="mt-1.5">{site.stats.archivePosts.toLocaleString('en-US')} posts were imported from {site.settings.archiveSourceName ?? 'the previous forum'}, with their original authors and dates.</p>
+            )}
+          </section>
         )}
-      </section>
-      {site.tags.length > 0 && (
-        <section className="panel p-4">
-          <h2 className="mb-2 font-semibold">Tags</h2>
-          <ul className="flex flex-wrap gap-1.5">
-            {site.tags.slice(0, 20).map((t) => (
-              <li key={t.tag}><Link href={`/tags/${t.tag}/`} className="inline-block rounded bg-sunk px-2 py-0.5 text-sm hover:text-dash">{t.tag}</Link></li>
-            ))}
-          </ul>
-        </section>
-      )}
+        {site.tags.length > 0 && (
+          <section aria-labelledby="tags-h" className="px-1">
+            <h2 id="tags-h" className="mb-2 text-sm font-semibold">Tags</h2>
+            <ul className="flex flex-wrap gap-1.5">
+              {site.tags.slice(0, 20).map((t) => (
+                <li key={t.tag}><Link href={`/tags/${t.tag}/`} className="chip tap bg-sheet ring-1 ring-rule">{t.tag}</Link></li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </aside>
   )
 }

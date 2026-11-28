@@ -50,7 +50,7 @@ export function ProfilePage({ id, file, role, snapshotAt, forumTitles, archive }
         <Avatar seed={id} name={name} src={member.hidden ? undefined : member.avatarUrl} size={96} />
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-baseline gap-x-3">
-            <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
+            <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">{name}</h1>
             {(role || member.title) && <span className="text-sm font-semibold text-dash">{role ?? member.title}</span>}
           </div>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">

@@ -85,11 +85,11 @@ export function ForumPage({ forum, crumbs, subforums, threads, page, pages, name
       <Breadcrumbs items={crumbs} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{forum.title}</h1>
-          {forum.description && <p className="mt-1 max-w-read text-ink-2">{forum.description}</p>}
+          <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">{forum.title}</h1>
+          {forum.description && <p className="mt-1.5 max-w-read text-ink-2">{forum.description}</p>}
         </div>
         {forum.archived ? (
-          <p className="flex items-center gap-1.5 rounded-md bg-archive-wash px-3 py-1.5 text-sm text-archive"><Archive aria-hidden className="h-4 w-4" />Archived: read only</p>
+          <p className="flex items-center gap-1.5 rounded-full bg-archive-wash px-3 py-1.5 text-sm font-medium text-archive"><Archive aria-hidden className="h-4 w-4" />Archived: read only</p>
         ) : (session || LOGIN_AVAILABLE) && (
           <Link prefetch={false} href={session ? `/new/?forum=${forum.slug}` : `/login/?next=${encodeURIComponent(`/new/?forum=${forum.slug}`)}`} className="btn btn-primary">
             <PenSquare aria-hidden className="h-4 w-4" />{session ? 'Post thread' : 'Log in to post'}
@@ -97,7 +97,7 @@ export function ForumPage({ forum, crumbs, subforums, threads, page, pages, name
         )}
       </div>
       {subforums.length > 0 && (
-        <section aria-label="Sub-forums" className="panel divide-y divide-rule">
+        <section aria-label="Sub-forums" className="panel divide-y divide-rule overflow-hidden">
           {subforums.map((s) => (
             <div key={s.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_14rem] sm:items-center">
               <div>

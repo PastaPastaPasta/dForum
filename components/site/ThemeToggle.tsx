@@ -11,12 +11,12 @@ function current(): Theme {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ className = 'btn-ghost' }: { className?: string }) {
   const [theme, setTheme] = useState<Theme | null>(null)
   useEffect(() => setTheme(current()), [])
   const next: Theme = theme === 'dark' ? 'light' : 'dark'
   return (
-    <button type="button" className="btn-ghost" aria-label={`Switch to ${next} theme`} onClick={() => {
+    <button type="button" className={className} aria-label={`Switch to ${next} theme`} onClick={() => {
       document.documentElement.dataset.theme = next
       try { localStorage.setItem('dforum:theme', next) } catch { /* storage blocked */ }
       setTheme(next)

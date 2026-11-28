@@ -66,7 +66,7 @@ export default function LoginPage() {
     return (
       <div className="panel mx-auto max-w-md p-8 text-center">
         <ExternalLink className="mx-auto h-8 w-8 text-dash" aria-hidden="true" />
-        <h1 className="mt-3 text-xl font-semibold">Open this page in its own tab</h1>
+        <h1 className="display mt-3 text-2xl">Open this page in its own tab</h1>
         <p className="mt-2 text-ink-2">Logging in handles key material, so it only runs as a top-level page on {canonicalHost()}.</p>
       </div>
     )
@@ -75,7 +75,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto grid max-w-4xl gap-8 py-6 md:grid-cols-[1fr_22rem] md:py-10">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Log in with Dash</h1>
+        <h1 className="display text-[2.4rem] leading-tight">Log in with Dash</h1>
         <p className="mt-3 max-w-prose text-ink-2">
           Your account is your Dash identity. There is no password and no sign-up form: you approve the login in your Dash wallet, and your posts are written to Dash Platform under your identity.
         </p>

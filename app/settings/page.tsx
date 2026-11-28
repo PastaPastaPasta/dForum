@@ -56,7 +56,7 @@ export default function SettingsPage() {
   if (!session) {
     return (
       <div className="panel mx-auto max-w-md p-8 text-center">
-        <h1 className="text-xl font-semibold">Settings</h1>
+        <h1 className="display text-2xl">Settings</h1>
         <p className="mt-2 text-ink-2">Log in to edit your profile.</p>
         {LOGIN_AVAILABLE && <Link href="/login/?next=/settings/" className="btn btn-primary mt-4">Log in with Dash</Link>}
       </div>
@@ -83,7 +83,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Settings</h1>
       <section className="panel space-y-4 p-5" aria-labelledby="profile-h">
         <div className="flex items-center gap-4">
           <Avatar seed={session.identityId} name={draft.displayName || session.identityId} src={draft.avatarUrl} size={64} />

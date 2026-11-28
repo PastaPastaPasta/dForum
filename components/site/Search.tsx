@@ -86,7 +86,7 @@ export function Search({ ctx, forumTitles }: { ctx: LiveContextProps; forumTitle
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <h1 className="text-2xl font-semibold tracking-tight">Search</h1>
+      <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Search</h1>
       <form role="search" onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-2 sm:flex-row">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-field bg-sheet px-3 focus-within:border-dash focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-dash">
           <SearchIcon aria-hidden className="h-4 w-4 text-ink-2" />
