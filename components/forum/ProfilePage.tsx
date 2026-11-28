@@ -50,7 +50,7 @@ export function ProfilePage({ id, file, role, snapshotAt, forumTitles, archive }
         <Avatar seed={id} name={name} src={member.hidden ? undefined : member.avatarUrl} size={96} />
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-baseline gap-x-3">
-            <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
+            <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">{name}</h1>
             {(role || member.title) && <span className="text-sm font-semibold text-dash">{role ?? member.title}</span>}
           </div>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-2">
@@ -63,7 +63,7 @@ export function ProfilePage({ id, file, role, snapshotAt, forumTitles, archive }
           {session?.identityId === id && <Link href="/settings/" className="btn btn-quiet">Edit profile</Link>}
         </div>
         <dl className="grid grid-cols-3 gap-4 text-center sm:w-64">
-          {[['Messages', member.posts], ['Threads', member.threads], ['Reactions', member.reactionsReceived]].map(([l, v]) => (
+          {[['Posts', member.posts], ['Threads', member.threads], ['Reactions', member.reactionsReceived]].map(([l, v]) => (
             <div key={l as string}><dd className="text-xl font-semibold tabnum">{(v as number).toLocaleString('en-US')}</dd><dt className="text-xs text-ink-2">{l}</dt></div>
           ))}
         </dl>

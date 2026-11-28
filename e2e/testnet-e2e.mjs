@@ -6,6 +6,7 @@
  *
  * Writes evidence screenshots to E2E_SHOTS (default /work/tmp/shots/e2e) and a JSON summary.
  */
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { chromium } from '/work/scratch/dforum-tools/node_modules/playwright-core/index.mjs'
 import { CDP, SITE, log, login } from './helpers.mjs'
@@ -342,11 +343,30 @@ try {
     if (!reactionRefusal) throw new Error('a reaction change in a locked thread was accepted')
     return { refusal: refusal.slice(0, 200), editRefusal: editRefusal.slice(0, 200), titleRefusal: titleRefusal.slice(0, 200), reactionRefusal: reactionRefusal.slice(0, 200) }
   })
+  await step('carol hides the test thread so it leaves the home page', async () => {
+    await carol.page.bringToFront()
+    // The console locks itself after 10 idle minutes; the steps above can take that long.
+    if (await carol.page.getByRole('button', { name: 'Unlock console' }).isVisible()) {
+      await carol.page.getByLabel('CRITICAL key (WIF)').fill(carolKey)
+      await carol.page.getByRole('button', { name: 'Unlock console' }).click()
+      await carol.page.getByText(/Signing as/).waitFor({ timeout: 60_000 })
+    }
+    await carol.page.getByRole('tab', { name: 'Content' }).click()
+    await carol.page.getByLabel('Thread or post link').fill(threadUrl)
+    await carol.page.getByRole('button', { name: 'Find' }).click()
+    await carol.page.getByTestId('moderation-target').filter({ hasText: `Hello from bob ${RUN}` }).waitFor({ timeout: 60_000 })
+    await carol.page.getByRole('button', { name: 'Hide', exact: true }).click()
+    await carol.page.getByText('Hide: done').waitFor({ timeout: WRITE_TIMEOUT })
+  })
   await step('pages hydrate without errors', async () => {
     if (hydrationErrors.length) throw new Error(`hydration failed: ${[...new Set(hydrationErrors)].join(', ')}`)
     return { checked: 'all pages visited in this run' }
   })
 } finally {
+  // A run that failed before its cleanup step still takes its test thread off the home page.
+  if (threadId && !result.steps.some((s) => s.ok && s.label.startsWith('carol hides the test thread'))) {
+    try { execFileSync('node', ['scripts/moderate.mjs', 'hide', 'thread', threadId, '--reason', 'testnet e2e run'], { stdio: 'inherit', timeout: 180_000 }) } catch (e) { log('cleanup hide failed', String(e?.message ?? e).slice(0, 200)) }
+  }
   result.threadId = threadId
   result.spamThreadId = spamThreadId
   writeFileSync(`${SHOTS}/result.json`, JSON.stringify(result, null, 2))

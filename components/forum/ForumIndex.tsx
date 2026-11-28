@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Archive, ChevronDown, MessagesSquare } from 'lucide-react'
+import { Archive, ChevronDown } from 'lucide-react'
 import type { CategoryView, ForumView, LastPost } from '@/lib/forum/types'
 import { childForums, forumDescendants } from '@/lib/forum/model'
 import { deltaChanges, forumActivity, toLiveContext, type LiveContextProps } from '@/lib/forum/live-merge'
@@ -46,20 +46,20 @@ export function ForumIndex({ categories, forums, names, ctx }: {
   if (!categories.length) {
     return (
       <div className="panel p-8 text-center">
-        <h2 className="text-lg font-semibold">No forums yet</h2>
+        <h2 className="display text-xl">No forums yet</h2>
         <p className="mt-1 text-ink-2">The forum owner hasn&apos;t created any categories. Check back after the next index update.</p>
       </div>
     )
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-9">
       {categories.map((c) => {
         const top = childForums(forums.filter((f) => f.categoryId === c.id))
         if (!top.length) return null
         const heading = (
           <>
-            <h2 id={`cat-${c.id}`} className="scroll-mt-20 font-semibold">{c.title}</h2>
-            {c.description && <p className="mt-0.5 text-sm font-normal text-ink-2">{c.description}</p>}
+            <h2 id={`cat-${c.id}`} className="display scroll-mt-24 text-[1.4rem] leading-tight">{c.title}</h2>
+            {c.description && <p className="mt-1 text-sm text-ink-2">{c.description}</p>}
           </>
         )
         const rows = (
@@ -73,9 +73,12 @@ export function ForumIndex({ categories, forums, names, ctx }: {
         if (top.every((f) => f.archived)) {
           return (
             <details key={c.id} className="panel group overflow-hidden">
-              <summary className="flex cursor-pointer list-none items-center gap-3 bg-archive-wash/60 px-4 py-3 group-open:border-b group-open:border-rule">
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-sunk/60 group-open:border-b group-open:border-rule">
                 <Archive aria-hidden className="h-5 w-5 shrink-0 text-archive" />
-                <div className="min-w-0 flex-1">{heading}</div>
+                <div className="min-w-0 flex-1">
+                  <h2 id={`cat-${c.id}`} className="font-semibold">{c.title}</h2>
+                  <p className="text-sm text-ink-2">{top.length} read-only {top.length === 1 ? 'forum' : 'forums'}{c.description ? `. ${c.description}` : ''}</p>
+                </div>
                 <ChevronDown aria-hidden className="h-5 w-5 shrink-0 text-ink-2 transition-transform group-open:rotate-180" />
               </summary>
               {rows}
@@ -83,9 +86,9 @@ export function ForumIndex({ categories, forums, names, ctx }: {
           )
         }
         return (
-          <section key={c.id} aria-labelledby={`cat-${c.id}`} className="panel overflow-hidden">
-            <header className="border-b border-rule bg-sunk/60 px-4 py-3">{heading}</header>
-            {rows}
+          <section key={c.id} aria-labelledby={`cat-${c.id}`}>
+            <header className="mb-3 px-1">{heading}</header>
+            <div className="panel overflow-hidden">{rows}</div>
           </section>
         )
       })}
@@ -94,28 +97,27 @@ export function ForumIndex({ categories, forums, names, ctx }: {
 }
 
 function ForumRow({ forum, subs, nameOf, unread }: { forum: ForumView; subs: ForumView[]; nameOf: (id: string) => string; unread: (f: ForumView) => boolean }) {
-  const Icon = forum.archived ? Archive : MessagesSquare
   const fresh = unread(forum)
   return (
-    <li className="grid grid-cols-[2.25rem_1fr] gap-x-3 gap-y-2 px-4 py-3.5 md:grid-cols-[2.25rem_1fr_8.5rem_15rem] md:items-center">
-      <span className={`relative mt-0.5 flex h-9 w-9 items-center justify-center rounded-md ${forum.archived ? 'bg-archive-wash text-archive' : fresh ? 'bg-dash text-dash-ink' : 'bg-dash/10 text-dash'}`}>
-        <Icon aria-hidden className="h-5 w-5" />
-      </span>
+    <li className={`relative grid gap-x-6 gap-y-2.5 px-5 py-4 md:grid-cols-[minmax(0,1fr)_6.5rem_15.5rem] md:items-center ${fresh ? 'before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r before:bg-brand' : ''}`}>
       <div className="min-w-0">
-        <Link href={`/f/${forum.slug}/`} className={`hover:text-dash ${fresh ? 'font-bold' : 'font-semibold'}`}>{forum.title}</Link>
-        {fresh && <span className="ml-2 align-middle text-xs font-semibold text-dash">New posts</span>}
+        <p className="flex flex-wrap items-center gap-x-2">
+          {forum.archived && <Archive aria-label="Archived" className="h-4 w-4 shrink-0 text-archive" />}
+          <Link href={`/f/${forum.slug}/`} className={`text-[1.05rem] hover:text-dash ${fresh ? 'font-bold' : 'font-semibold'}`}>{forum.title}</Link>
+          {fresh && <span className="rounded-full bg-brand/15 px-2 text-xs font-semibold leading-5 text-dash">New posts</span>}
+        </p>
         {forum.description && <p className="mt-0.5 text-sm text-ink-2 line-clamp-2">{forum.description}</p>}
         {subs.length > 0 && (
-          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-2 text-sm">
             {subs.map((s) => <Link key={s.id} href={`/f/${s.slug}/`} className={`tap hover:text-dash ${unread(s) ? 'font-semibold text-ink' : 'text-ink-2'}`}>{s.title}</Link>)}
           </p>
         )}
       </div>
-      <dl className="col-start-2 flex gap-4 text-sm md:col-start-auto md:block md:space-y-0.5 md:text-right">
-        <div className="flex gap-1 md:justify-end"><dt className="text-ink-2">Threads</dt><dd className="font-medium tabnum">{fmt.format(forum.threadCount)}</dd></div>
-        <div className="flex gap-1 md:justify-end"><dt className="text-ink-2">Messages</dt><dd className="font-medium tabnum">{fmt.format(forum.postCount)}</dd></div>
-      </dl>
-      <div className="col-start-2 min-w-0 md:col-start-auto">
+      <p className="flex gap-4 text-sm text-ink-2 md:flex-col md:gap-0.5 md:text-right">
+        <span><span className="font-semibold text-ink tabnum">{fmt.format(forum.threadCount)}</span> {forum.threadCount === 1 ? 'thread' : 'threads'}</span>
+        <span><span className="font-semibold text-ink tabnum">{fmt.format(forum.postCount)}</span> {forum.postCount === 1 ? 'post' : 'posts'}</span>
+      </p>
+      <div className="min-w-0">
         {forum.lastPost ? <LastPostCell last={forum.lastPost} nameOf={nameOf} /> : <span className="text-sm text-ink-2">{forum.threadCount ? '' : 'No threads yet'}</span>}
       </div>
     </li>
@@ -126,10 +128,10 @@ export function LastPostCell({ last, nameOf }: { last: LastPost; nameOf: (id: st
   const name = last.archiveAuthor ?? nameOf(last.authorId)
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <Avatar seed={last.authorId + (last.archiveAuthor ?? '')} name={name} size={32} archive={!!last.archiveAuthor} />
+      <Avatar seed={last.authorId + (last.archiveAuthor ?? '')} name={name} size={34} archive={!!last.archiveAuthor} />
       <div className="min-w-0 text-sm">
-        <Link prefetch={false} href={`/t/${last.threadId}/${last.postId !== last.threadId ? `#post-${last.postId}` : ''}`} className="tap-y block truncate font-medium hover:text-dash">
-          {last.threadTitle || 'New reply'}
+        <Link prefetch={false} href={`/t/${last.threadId}/${last.postId !== last.threadId ? `#post-${last.postId}` : ''}`} className="tap-y block font-medium hover:text-dash">
+          <span className="block truncate">{last.threadTitle || 'New reply'}</span>
         </Link>
         <p className="truncate text-ink-2"><Time at={last.at} />, <AuthorLink id={last.authorId} name={name} archiveAuthor={last.archiveAuthor} className="text-ink-2" /></p>
       </div>

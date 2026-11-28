@@ -12,8 +12,8 @@ export default function Rules() {
   const names = Object.fromEntries(members().map((m) => [m.id, m.name]))
   const staff = Object.entries(roles)
   return (
-    <div className="mx-auto max-w-read space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Rules and team</h1>
+    <div className="max-w-read space-y-6">
+      <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Rules and team</h1>
       {s.settings.description && <p className="text-ink-2">{s.settings.description}</p>}
       <section className="panel p-5">
         <h2 className="mb-3 font-semibold">Forum rules</h2>

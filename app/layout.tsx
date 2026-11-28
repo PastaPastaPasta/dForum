@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { IBM_Plex_Mono, IBM_Plex_Sans, Source_Serif_4 } from 'next/font/google'
+import { Bricolage_Grotesque, IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
 import { SessionProvider } from '@/lib/session'
 import { OfflineBanner } from '@/components/site/OfflineBanner'
 import { Header } from '@/components/site/Header'
@@ -8,7 +8,7 @@ import { site } from '@/lib/server/site-data'
 import './globals.css'
 
 const sans = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-sans', display: 'swap' })
-const serif = Source_Serif_4({ subsets: ['latin'], weight: ['400', '600'], style: ['normal', 'italic'], variable: '--font-serif', display: 'swap' })
+const display = Bricolage_Grotesque({ subsets: ['latin'], axes: ['wdth', 'opsz'], variable: '--font-display', display: 'swap' })
 const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400'], variable: '--font-mono', display: 'swap' })
 
 const SITE_URL = (process.env.SITE_URL || 'https://forum.dashhq.org').replace(/\/+$/, '')
@@ -32,8 +32,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#131e32' },
+    { media: '(prefers-color-scheme: light)', color: '#091a38' },
+    { media: '(prefers-color-scheme: dark)', color: '#0d1f42' },
   ],
 }
 
@@ -43,7 +43,7 @@ const THEME_INIT = `try{var t=localStorage.getItem('dforum:theme');if(t==='light
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const s = site()
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
       </head>

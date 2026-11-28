@@ -213,11 +213,11 @@ export function ThreadPage(props: ThreadPageProps) {
 
   if (!thread) {
     return (
-      <div className="panel mx-auto max-w-read p-8 text-center">
+      <div className="max-w-xl py-2">
         {fetched.state === 'missing' ? (
-          <><h1 className="text-xl font-semibold">Thread not found</h1><p className="mt-2 text-ink-2">It may have been removed by a moderator.</p></>
+          <><h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Thread not found</h1><p className="mt-2 text-ink-2">It may have been removed by a moderator.</p></>
         ) : fetched.state === 'error' ? (
-          <><h1 className="text-xl font-semibold">Couldn&apos;t reach Dash Platform</h1><p className="mt-2 text-ink-2">This thread is newer than the static index and has to load live. Check your connection and reload.</p></>
+          <><h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">Couldn&apos;t reach Dash Platform</h1><p className="mt-2 text-ink-2">This thread is newer than the static index and has to load live. Check your connection and reload.</p></>
         ) : (
           <p className="text-ink-2" role="status">Loading the thread from Dash Platform…</p>
         )}
@@ -229,8 +229,8 @@ export function ThreadPage(props: ThreadPageProps) {
   const viewerIsStaff = !!session && !!props.ctx?.staff.includes(session.identityId)
   if (!listable && !viewerIsStaff && (isHidden(thread) || props.thread || fetched.state === 'done')) {
     return (
-      <div className="panel mx-auto max-w-read p-8 text-center">
-        <h1 className="text-xl font-semibold">This thread isn&apos;t available</h1>
+      <div className="max-w-xl py-2">
+        <h1 className="display text-[2rem] leading-tight sm:text-[2.4rem]">This thread isn&apos;t available</h1>
         <p className="mt-2 text-ink-2">Moderators hid it, or its author deleted the opening post. <Link className="link" href="/">Back to the forums</Link></p>
       </div>
     )
@@ -257,12 +257,21 @@ export function ThreadPage(props: ThreadPageProps) {
   const canReply = canWrite && acceptsReplies(thread, { archivedForums }) && !forumArchived
   const hrefFor = (n: number) => (n === 1 ? `/t/${threadId}/` : `/t/${threadId}/page/${n}/`)
 
+  const watchButton = (wide?: boolean) => (
+    <button type="button" onClick={() => { setJustWatched(!watch.watching); watch.toggle() }} className={`btn btn-quiet shrink-0 ${wide ? 'w-full' : ''}`} data-pagefind-ignore>
+      {watch.watching ? <><EyeOff aria-hidden className="h-4 w-4" />Unwatch</> : <><Eye aria-hidden className="h-4 w-4" />Watch</>}
+    </button>
+  )
+  const starter = imported ? <span className="font-medium text-archive">{imported}</span> : <Link className="font-medium text-ink hover:text-dash" href={`/u/${thread.ownerId}/`}>{opener}</Link>
+  const tags = threadTags(thread).map((t) => <Link prefetch={false} key={t} href={`/tags/${t}/`} className="chip tap">{t}</Link>)
+  const original = imported && props.sourceUrl && num(thread, 'origId') ? `${props.sourceUrl.replace(/\/?$/, '/')}threads/${num(thread, 'origId')}/` : undefined
+  // New replies on the last page count too (the banner above the posts links to them).
+  const replies = Math.max(0, totalPosts + newElsewhere - 1)
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Breadcrumbs items={crumbs} />
-      <header className="space-y-2">
-        <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+      <header className="space-y-3 xl:pr-[16rem]">
         {editingTitle ? (
           <form className="flex flex-wrap gap-2" onSubmit={(e) => {
             e.preventDefault()
@@ -273,63 +282,60 @@ export function ThreadPage(props: ThreadPageProps) {
             <button type="button" className="btn btn-quiet" onClick={() => setEditingTitle(false)}>Cancel</button>
           </form>
         ) : (
-          <h1 className="flex items-start gap-2 text-2xl font-semibold leading-tight tracking-tight">
-            {thread.p.sticky === true && <Pin aria-label="Pinned" className="mt-1.5 h-5 w-5 shrink-0 text-dash" />}
-            {locked && <span className="mt-1 inline-flex shrink-0 items-center gap-1 rounded bg-sunk px-2 py-0.5 text-sm font-medium text-ink-2" data-pagefind-ignore><Lock aria-hidden className="h-4 w-4" />Locked</span>}
+          <h1 className="display text-[1.85rem] leading-[1.1] sm:text-[2.35rem]">
             <span data-pagefind-meta="title">{title}</span>
             {ownThread && canWrite && threadOpen && (
-              <button type="button" className="btn-ghost ml-1 mt-0.5" aria-label="Edit title" onClick={() => { setTitleDraft(title); setEditingTitle(true) }}>
+              <button type="button" className="btn-ghost ml-1 align-middle" aria-label="Edit title" onClick={() => { setTitleDraft(title); setEditingTitle(true) }}>
                 <Pencil className="h-4 w-4" />
               </button>
             )}
           </h1>
         )}
-        </div>
-        <button type="button" onClick={() => { setJustWatched(!watch.watching); watch.toggle() }} className="btn btn-quiet shrink-0" data-pagefind-ignore>
-          {watch.watching ? <><EyeOff aria-hidden className="h-4 w-4" />Unwatch</> : <><Eye aria-hidden className="h-4 w-4" />Watch</>}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-2" data-pagefind-ignore>
+          {thread.p.sticky === true && <span className="inline-flex items-center gap-1 rounded-full bg-brand/15 px-2.5 text-xs font-semibold leading-6 text-ink"><Pin aria-hidden className="h-3.5 w-3.5 text-dash" />Pinned</span>}
+          {locked && <span className="inline-flex items-center gap-1 rounded-full bg-sunk px-2.5 text-xs font-semibold leading-6 text-ink-2"><Lock aria-hidden className="h-3.5 w-3.5" />Locked</span>}
+          <span>Started by {starter}, <Time at={effectiveAt(thread, archive)} /></span>
+          <span className="tabnum">{replies.toLocaleString('en-US')} {replies === 1 ? 'reply' : 'replies'}</span>
+          {tags}
+          <span className="ml-auto xl:hidden">{watchButton()}</span>
         </div>
         {justWatched && watch.watching && (
           <p role="status" className="text-sm text-ink-2" data-pagefind-ignore>
             Watching. New replies show on <Link className="link" href="/watched/">Watched threads</Link>. The list is kept in this browser.
           </p>
         )}
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2" data-pagefind-ignore>
-          <span>Started by {imported ? <span className="text-archive">{imported}</span> : <Link className="font-medium text-ink hover:text-dash" href={`/u/${thread.ownerId}/`}>{opener}</Link>}</span>
-          <Time at={effectiveAt(thread, archive)} />
-          {threadTags(thread).map((t) => <Link prefetch={false} key={t} href={`/tags/${t}/`} className="tap rounded bg-sunk px-1.5 py-0.5 text-xs hover:text-dash">{t}</Link>)}
-        </p>
         {imported && (
-          <p className="flex items-start gap-2 rounded-md bg-archive-wash px-3 py-2 text-sm text-archive" data-pagefind-ignore>
+          <p className="flex items-start gap-2 rounded-lg bg-archive-wash px-3.5 py-2.5 text-sm text-archive" data-pagefind-ignore>
             <Archive aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               Imported from {props.sourceName ?? 'the forum archive'}. Names and dates are from the original.{' '}
-              {props.sourceUrl && num(thread, 'origId') ? <a className="underline" href={`${props.sourceUrl.replace(/\/?$/, '/')}threads/${num(thread, 'origId')}/`} rel="nofollow noopener">View the original thread</a> : null}
+              {original ? <a className="underline" href={original} rel="nofollow noopener">View the original thread</a> : null}
             </span>
           </p>
         )}
-        {isHidden(thread) && <p className="flex items-center gap-2 rounded-md bg-danger/10 px-3 py-2 text-sm text-danger"><EyeOff aria-hidden className="h-4 w-4" />Moderators hid this thread. Its posts are no longer shown.</p>}
+        {isHidden(thread) && <p className="flex items-center gap-2 rounded-lg bg-danger/10 px-3.5 py-2.5 text-sm text-danger"><EyeOff aria-hidden className="h-4 w-4" />Moderators hid this thread. Its posts are no longer shown.</p>}
       </header>
-      {!isHidden(thread) && (<>
-
+      {!isHidden(thread) && (
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_14rem]">
+      <div className="min-w-0 space-y-5">
       <Pagination page={page} pages={pages} href={hrefFor} label="Thread pages, top" />
-      <div className="space-y-4">
+      <div className="panel divide-y divide-rule overflow-hidden">
         {posts.map((p, i) => (
           <PostCard key={p.id} post={p} n={props.firstNumber + i} threadId={threadId} name={nameOf(p.ownerId)} member={hiddenProfiles.has(p.ownerId) ? undefined : props.members[p.ownerId]}
-            role={props.roles[p.ownerId]} archive={archive} sourceUrl={props.sourceUrl} reactions={counts[p.id] ?? {}} mine={mine[p.id] ?? 0}
+            role={props.roles[p.ownerId]} archive={archive} sourceUrl={props.sourceUrl} importedThread={!!imported} reactions={counts[p.id] ?? {}} mine={mine[p.id] ?? 0}
             me={session?.identityId ?? null} actions={actions} />
         ))}
       </div>
       {newElsewhere > 0 && (
-        <p className="rounded-md bg-dash/10 px-3 py-2 text-sm"><Link className="link font-medium" href={hrefFor(pages)}>{newElsewhere} new {newElsewhere === 1 ? 'reply' : 'replies'} on the last page</Link></p>
+        <p className="rounded-lg bg-brand/10 px-3.5 py-2.5 text-sm"><Link className="link font-medium" href={hrefFor(pages)}>{newElsewhere} new {newElsewhere === 1 ? 'reply' : 'replies'} on the last page</Link></p>
       )}
       <Pagination page={page} pages={pages} href={hrefFor} label="Thread pages, bottom" />
 
       <section id="reply" aria-label="Reply" className="scroll-mt-24" data-pagefind-ignore>
         {locked ? (
-          <p className="panel flex items-center gap-2 px-4 py-3 text-ink-2"><Lock aria-hidden className="h-4 w-4" />Locked. No new replies can be posted.</p>
+          <p className="panel flex items-center gap-2 px-5 py-4 text-ink-2"><Lock aria-hidden className="h-4 w-4" />Locked. No new replies can be posted.</p>
         ) : forumArchived ? (
-          <p className="panel flex items-center gap-2 px-4 py-3 text-ink-2"><Archive aria-hidden className="h-4 w-4" />This forum is archived and read only.</p>
+          <p className="panel flex items-center gap-2 px-5 py-4 text-ink-2"><Archive aria-hidden className="h-4 w-4" />This forum is archived and read only.</p>
         ) : canReply ? (
           <Composer ref={composer} value={draft} onChange={setDraft} busy={busy === 'reply'} submitLabel="Post reply" label="Write a reply"
             placeholder="Write a reply…"
@@ -342,13 +348,32 @@ export function ThreadPage(props: ThreadPageProps) {
         ) : session && keyState !== 'ready' && acceptsReplies(thread, { archivedForums }) ? (
           <KeyNotice />
         ) : ready && LOGIN_AVAILABLE ? (
-          <div className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="panel flex flex-wrap items-center justify-between gap-3 px-5 py-4">
             <p className="text-ink-2">Log in with your Dash wallet to reply.</p>
             <Link prefetch={false} href={`/login/?next=${encodeURIComponent(hrefFor(page) + '#reply')}`} className="btn btn-primary">Log in with Dash</Link>
           </div>
         ) : null}
       </section>
-      </>)}
+      </div>
+      <aside aria-label="Thread" className="hidden xl:block" data-pagefind-ignore>
+        <div className="sticky top-24 space-y-5 text-sm">
+          {watchButton(true)}
+          <dl className="space-y-3 border-t border-rule pt-4">
+            <div><dt className="text-ink-2">Started by</dt><dd className="mt-0.5">{starter}</dd></div>
+            <div><dt className="text-ink-2">Started</dt><dd className="mt-0.5"><Time at={effectiveAt(thread, archive)} /></dd></div>
+            <div><dt className="text-ink-2">Replies</dt><dd className="mt-0.5 tabnum">{replies.toLocaleString('en-US')}</dd></div>
+            {pages > 1 && <div><dt className="text-ink-2">Page</dt><dd className="mt-0.5 tabnum">{page} of {pages}</dd></div>}
+          </dl>
+          <ul className="space-y-1.5 border-t border-rule pt-4">
+            <li><a href="#main" className="text-dash hover:underline">Back to top</a></li>
+            {pages > 1 && page !== pages && <li><Link prefetch={false} href={hrefFor(pages)} className="text-dash hover:underline">Latest replies</Link></li>}
+            {!locked && !forumArchived && (session || LOGIN_AVAILABLE) && <li><a href="#reply" className="text-dash hover:underline">Reply</a></li>}
+            {original && <li><a href={original} rel="nofollow noopener" className="text-dash hover:underline">Original thread</a></li>}
+          </ul>
+        </div>
+      </aside>
+      </div>
+      )}
       {error && busy === null && (
         <div role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-start gap-3 rounded-lg border border-danger/40 bg-sheet px-4 py-3 text-sm shadow-lg">
           <p className="flex-1 text-danger">{error}</p>

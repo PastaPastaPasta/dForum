@@ -18,9 +18,9 @@ export function Pagination({ page, pages, href, label = 'Pages' }: { page: numbe
         it === 'gap' ? (
           <span key={`g${i}`} aria-hidden className={`${cell} text-ink-2`}>…</span>
         ) : it === page ? (
-          <span key={it} aria-current="page" aria-label={`Page ${it}, current`} className={`${cell} bg-dash text-dash-ink font-semibold`}>{it}</span>
+          <span key={it} aria-current="page" aria-label={`Page ${it}, current`} className={`${cell} bg-brand text-brand-ink font-semibold`}>{it}</span>
         ) : (
-          <Link key={it} href={href(it)} aria-label={`Page ${it}`} className={`${cell} text-ink hover:bg-sunk`}>{it}</Link>
+          <Link key={it} href={href(it)} aria-label={`Page ${it}`} className={`${cell} border border-rule bg-sheet text-ink hover:border-dash hover:text-dash`}>{it}</Link>
         ),
       )}
       {page < pages && <Link href={href(page + 1)} className={`${cell} btn-quiet border`} rel="next">Next</Link>}

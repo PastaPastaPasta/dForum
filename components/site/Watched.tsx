@@ -38,8 +38,8 @@ export function Watched({ snapshotAt, archive }: { snapshotAt: number; archive?:
   }
   const list = ids.map((id) => ({ id, ...watches[id], total: counts[id] === undefined ? watches[id].seen : counts[id] + fresh(id) })).sort((a, b) => (b.total - b.seen) - (a.total - a.seen) || b.at - a.at)
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight">Watched threads</h1>
+    <div className="max-w-2xl space-y-4">
+      <h1 ref={heading} tabIndex={-1} className="display text-[2rem] leading-tight sm:text-[2.4rem]">Watched threads</h1>
       <p role="status" className="sr-only">{announce}</p>
       <p className="text-sm text-ink-2">Your watch list is kept in this browser only, so it stays private.</p>
       {list.length === 0 ? (
@@ -52,7 +52,7 @@ export function Watched({ snapshotAt, archive }: { snapshotAt: number; archive?:
               <li key={w.id} className="flex items-center gap-3 px-4 py-2">
                 {/* Unread threads open on the page holding the first new reply. */}
                 <Link href={firstNewPage(w.id, w.seen, unread) > 1 ? `/t/${w.id}/page/${firstNewPage(w.id, w.seen, unread)}/` : `/t/${w.id}/`}
-                  className={`tap-y min-w-0 flex-1 truncate ${unread ? 'font-semibold' : ''} hover:text-dash`}>{w.title}</Link>
+                  className={`tap-y min-w-0 flex-1 ${unread ? 'font-semibold' : ''} hover:text-dash`}><span className="block truncate">{w.title}</span></Link>
                 {unread > 0 && <span className="rounded-full bg-dash px-2 text-xs font-semibold text-dash-ink tabnum">{unread} new</span>}
                 <button type="button" className="btn-ghost text-sm" aria-label={`Stop watching ${w.title}`} onClick={(e) => {
                   // Keep keyboard focus in the list: the next row's Unwatch, else the heading.
