@@ -10,6 +10,7 @@
  */
 import type { IdentitySigner as IdentitySignerCtor } from '@dashevo/evo-sdk'
 import { getSdk, getSdkClasses } from '@/lib/services/evo-sdk-service'
+import { STALE_NONCE } from '@/lib/services/batch-write'
 import { CONTRACT_ID, NETWORK } from '@/lib/constants'
 import { decodeWif, decodeKeyDataBytes } from '@/lib/auth/decoder'
 import { redactWif } from '@/lib/redact'
@@ -122,6 +123,22 @@ export async function getRoster(force = false): Promise<Roster | null> {
   return value
 }
 
+
+/** The SDK caches each identity's nonce. After another client (a second tab, a script) wrote as this
+ * moderator the cached nonce is already used and the write is refused, so reload it and try once
+ * more. These writes set fixed values, so repeating one that did land changes nothing (warnings add
+ * up, so warnUser is left out). */
+async function withNonceRefresh(moderator: ModerationIdentity, write: () => Promise<unknown>): Promise<void> {
+  try {
+    await write()
+  } catch (e) {
+    if (!STALE_NONCE.test(String((e as { message?: unknown })?.message ?? e))) throw e
+    const [sdk, { Identifier }] = await Promise.all([getSdk(), import('@dashevo/evo-sdk')])
+    await sdk.wasm.refreshIdentityNonce(Identifier.fromBase58(moderator.identityId))
+    await write()
+  }
+}
+
 /** A thread lock/unlock, sticky toggle, or modState/modNote change via changeFields. */
 export async function changeDocumentFields(
   moderator: ModerationIdentity,
@@ -131,7 +148,7 @@ export async function changeDocumentFields(
   reasonText = '',
 ): Promise<void> {
   const sdk = await getSdk()
-  await sdk.contracts.moderatorChangeDocumentFields({
+  await withNonceRefresh(moderator, () => sdk.contracts.moderatorChangeDocumentFields({
     identity: moderator.wasmIdentity as never,
     contractId: CONTRACT_ID,
     documentTypeName,
@@ -139,7 +156,7 @@ export async function changeDocumentFields(
     fields,
     signer: moderator.signer,
     reason: reasonText ? { text: reasonText } : undefined,
-  })
+  }))
 }
 
 /** Moderator-delete a document on the contract (thread, post, report, profile). */
@@ -150,37 +167,37 @@ export async function deleteDocument(
   reasonText = '',
 ): Promise<void> {
   const sdk = await getSdk()
-  await sdk.contracts.moderatorDeleteDocument({
+  await withNonceRefresh(moderator, () => sdk.contracts.moderatorDeleteDocument({
     identity: moderator.wasmIdentity as never,
     contractId: CONTRACT_ID,
     documentTypeName,
     documentId,
     signer: moderator.signer,
     reason: reasonText ? { text: reasonText } : undefined,
-  })
+  }))
 }
 
 /** Ban an identity on the contract. */
 export async function banUser(moderator: ModerationIdentity, targetIdentityId: string, reasonText: string): Promise<void> {
   const sdk = await getSdk()
-  await sdk.contracts.banUser({
+  await withNonceRefresh(moderator, () => sdk.contracts.banUser({
     identity: moderator.wasmIdentity as never,
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
     reason: { text: reasonText },
-  })
+  }))
 }
 
 /** Remove an identity from the banlist. */
 export async function unbanUser(moderator: ModerationIdentity, targetIdentityId: string): Promise<void> {
   const sdk = await getSdk()
-  await sdk.contracts.unbanUser({
+  await withNonceRefresh(moderator, () => sdk.contracts.unbanUser({
     identity: moderator.wasmIdentity as never,
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
-  })
+  }))
 }
 
 /** Suspend an identity until a block time (ms). */
@@ -191,25 +208,25 @@ export async function suspendUser(
   reasonText: string,
 ): Promise<void> {
   const sdk = await getSdk()
-  await sdk.contracts.suspendUser({
+  await withNonceRefresh(moderator, () => sdk.contracts.suspendUser({
     identity: moderator.wasmIdentity as never,
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
     until: untilMs,
     reason: { text: reasonText },
-  })
+  }))
 }
 
 /** Remove an identity from the suspension list. */
 export async function unsuspendUser(moderator: ModerationIdentity, targetIdentityId: string): Promise<void> {
   const sdk = await getSdk()
-  await sdk.contracts.unsuspendUser({
+  await withNonceRefresh(moderator, () => sdk.contracts.unsuspendUser({
     identity: moderator.wasmIdentity as never,
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
-  })
+  }))
 }
 
 /** Warn an identity (adds a warning; bars nothing). */
@@ -227,12 +244,12 @@ export async function warnUser(moderator: ModerationIdentity, targetIdentityId: 
 /** Clear all warnings an identity carries. */
 export async function clearWarnings(moderator: ModerationIdentity, targetIdentityId: string): Promise<void> {
   const sdk = await getSdk()
-  await sdk.contracts.clearUserWarnings({
+  await withNonceRefresh(moderator, () => sdk.contracts.clearUserWarnings({
     identity: moderator.wasmIdentity as never,
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
-  })
+  }))
 }
 
 /** Fetch a status page for an identity on the contract. */
