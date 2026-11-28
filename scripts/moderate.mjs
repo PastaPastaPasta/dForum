@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { EvoSDK, IdentitySigner } from '@dashevo/evo-sdk';
-import { archiveRef, isArchive, threadPosts } from '../lib/forum/model.ts';
+import { archiveId, archiveRef, threadPosts } from '../lib/forum/model.ts';
 import { redactWif } from './lib/redact.mjs';
 
 const { values: o, positionals: [action, type, id] } = parseArgs({ allowPositionals: true, options: {
@@ -58,7 +58,7 @@ try {
         const settings = [...(await sdk.documents.query({ dataContractId: contractId, documentTypeName: 'forumSettings', where: [['key', '==', 'main']], orderBy: [['key', 'asc']], limit: 1 })).values()].find(Boolean)?.toJSON() ?? {};
         const ref = archiveRef(settings);
         const raw = (j) => ({ id: j.$id, ownerId: j.$ownerId, revision: Number(j.$revision ?? 1), createdAt: Number(j.$createdAt), updatedAt: Number(j.$updatedAt ?? j.$createdAt), p: j });
-        const imported = isArchive(raw(thread), ref);
+        const imported = !!archiveId(ref) && thread.$ownerId === archiveId(ref);
         let opening = null;
         const all = [];
         let startAfter;

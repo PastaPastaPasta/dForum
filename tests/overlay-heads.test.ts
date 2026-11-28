@@ -113,3 +113,35 @@ describe('overlay archive detection', () => {
     expect(newPosts(state, { snapshotAt: SNAP })).toHaveLength(0)
   })
 })
+
+describe('overlay tie blocks', () => {
+  beforeEach(() => { vi.resetModules(); store.posts = []; store.threads = [] })
+  const block = () => {
+    store.threads.push(doc('BLK', 'spam', SNAP + 1, { forumId: 'F', title: 'block' }))
+    for (let i = 0; i < 1500; i++) store.posts.push(doc(`K${String(i).padStart(4, '0')}`, 'spam', SNAP + 5000, { threadId: 'BLK', forumId: 'F', body: 'k' }))
+  }
+  it('reads an untouched 1,500-post block in full and catches up', async () => {
+    block()
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    for (let i = 0; i < 4; i++) await overlay.refreshLive()
+    const state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
+    expect(state.posts.filter((p) => p.id.startsWith('K'))).toHaveLength(1500)
+    expect(state.truncated).toBe(false)
+  })
+  it('keeps catching up after an overlap re-read lands in a big block', async () => {
+    block()
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    for (let i = 0; i < 4; i++) await overlay.refreshLive()
+    // Later activity, then more polls (each re-reads the 2-minute overlap, which holds the block).
+    store.threads.push(doc('AFTER', 'bob', SNAP + 60_000, { forumId: 'F', title: 'after' }))
+    store.posts.push(doc('AOPEN', 'bob', SNAP + 60_001, { threadId: 'AFTER', forumId: 'F', body: 'after' }))
+    for (let i = 0; i < 6; i++) await overlay.refreshLive()
+    const state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
+    expect(state.posts.some((p) => p.id === 'AOPEN')).toBe(true)
+    expect(state.truncated).toBe(false)
+  })
+})

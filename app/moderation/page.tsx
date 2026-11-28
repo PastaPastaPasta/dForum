@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ExternalLink, EyeOff, Lock, Pin, ShieldCheck, Trash2, ArrowRightLeft, Eye, Unlock, Flag, Gavel, ScrollText, Search } from 'lucide-react'
 import type { RawDoc } from '@/lib/forum/types'
-import { archiveRef, excerpt, isArchive, isHidden, memberLabel, num, postBody, str, threadForumId, threadPosts } from '@/lib/forum/model'
+import { archiveId, archiveRef, excerpt, isHidden, memberLabel, num, postBody, str, threadForumId, threadPosts } from '@/lib/forum/model'
 import { REPORT_REASONS } from '@/lib/forum/actions'
 import { getDoc, queryAll, queryPage } from '@/lib/live/platform'
 import { refreshLive } from '@/lib/live/overlay'
@@ -354,7 +354,7 @@ function Content({ act, busy, forums, moderatorId, openMember }: PanelProps) {
                     // trusted archivist's threads order by original date (anyone can set orig* fields).
                     const settings = await queryPage('forumSettings', { where: [['key', '==', 'main']], orderBy: [['key', 'asc']], limit: 1 })
                     const ref = archiveRef((settings.docs[0]?.p ?? {}) as { archiveOwnerId?: string; archiveTrustUntil?: number })
-                    const imported = isArchive(thread, ref)
+                    const imported = !!archiveId(ref) && thread.ownerId === archiveId(ref)
                     let opening: RawDoc | null = null
                     const all: RawDoc[] = []
                     let startAfter: string | undefined

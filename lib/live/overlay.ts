@@ -7,7 +7,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import type { RawDoc } from '@/lib/forum/types'
-import { archiveRef, byEffective, isArchive, isHidden, mergeDocs, str, type ArchiveRef } from '@/lib/forum/model'
+import { archiveId, archiveRef, byEffective, isHidden, mergeDocs, str, type ArchiveRef } from '@/lib/forum/model'
 import { getDoc, queryPage } from './platform'
 
 const OVERLAP_MS = 10 * 60_000
@@ -66,9 +66,10 @@ const HEAD_MAX_PAGES = 6 // 5 + 5 × 100 posts
  * evidence: new replies wait, the snapshot's listing stands). Threads of the trusted archivist order
  * by original date as the snapshot does, so for those the whole thread is read; anyone else's thread
  * opens with its owner's first post in chain order, whatever `orig*` fields it carries. */
-async function loadHead(thread: RawDoc, stop: { aborted: boolean }): Promise<{ docs: RawDoc[]; cutoff: number }> {
-  const ref = await archiveSettings()
-  const archive = isArchive(thread, ref)
+async function loadHead(thread: RawDoc, ref: ArchiveRef, stop: { aborted: boolean }): Promise<{ docs: RawDoc[]; cutoff: number }> {
+  // Any thread the archivist owns: its posts may be trusted (and ordered by original date) even when
+  // the thread document itself isn't, as in the snapshot, which judges each post.
+  const archive = !!archiveId(ref) && thread.ownerId === archiveId(ref)
   const earlier = byEffective(ref)
   let best: RawDoc | undefined
   let startAfter: string | undefined
@@ -88,14 +89,10 @@ async function loadHead(thread: RawDoc, stop: { aborted: boolean }): Promise<{ d
   return { docs: [], cutoff: NaN }
 }
 
-// The archive reference (forumSettings), read once per session; a failed read fails the head loads
-// that need it (they stay pending and fail closed).
-let archivePromise: Promise<ArchiveRef> | null = null
-function archiveSettings(): Promise<ArchiveRef> {
-  archivePromise ??= queryPage('forumSettings', { where: [['key', '==', 'main']], orderBy: [['key', 'asc']], limit: 1 })
-    .then((r) => archiveRef((r.docs[0]?.p ?? {}) as { archiveOwnerId?: string; archiveTrustUntil?: number }))
-    .catch((e) => { archivePromise = null; throw e })
-  return archivePromise
+/** The archive reference (forumSettings), read once per poll that loads heads. */
+async function archiveSettings(): Promise<ArchiveRef> {
+  const r = await queryPage('forumSettings', { where: [['key', '==', 'main']], orderBy: [['key', 'asc']], limit: 1 })
+  return archiveRef((r.docs[0]?.p ?? {}) as { archiveOwnerId?: string; archiveTrustUntil?: number })
 }
 
 const STEP_OVERLAP_MS = 2 * 60_000
@@ -127,7 +124,9 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
     if (!page.full || !page.docs.length) { truncated = false; break }
     const value = (d: RawDoc) => (field === '$moderatedAt' ? d.moderatedAt : d.updatedAt) ?? 0
     const last = value(page.docs[page.docs.length - 1])
-    if (last === value(page.docs[0])) { tieAfter = page.last; continue }
+    // A page all of one value: continue inside that tie block (and park at its value, so a resume
+    // can check the parked document still has it).
+    if (last === value(page.docs[0])) { tieAfter = page.last; from = last; continue }
     tieAfter = undefined
     from = last
   }
@@ -202,13 +201,16 @@ export function refreshLive(): Promise<void> {
       // A stalled query must not hold every other update: each load has a deadline, and head loading
       // as a whole a budget; whatever misses them stays pending (judged unknown, failing closed).
       const budgetEnds = Date.now() + HEADS_BUDGET_MS
+      // Settings are read once for the poll; if that fails, heads wait for the next poll (fail closed).
+      const ref = queue.length ? await archiveSettings().then((r) => ({ r }), () => null) : null
+      if (!ref) queue.length = 0
       await Promise.all(Array.from({ length: Math.min(HEAD_WORKERS, queue.length) }, async () => {
         for (let id = queue.shift(); id && Date.now() < budgetEnds; id = queue.shift()) {
           const stop = { aborted: false }
           let timer: ReturnType<typeof setTimeout> | undefined
           try {
             const got = await Promise.race([
-              loadHead(threadById.get(id) as RawDoc, stop),
+              loadHead(threadById.get(id) as RawDoc, (ref as { r: ArchiveRef }).r, stop),
               new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('head deadline')), HEAD_DEADLINE_MS) }),
             ])
             heads.push(...got.docs)

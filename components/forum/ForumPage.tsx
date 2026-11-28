@@ -35,6 +35,8 @@ export function ForumPage({ forum, crumbs, subforums, threads, page, pages, name
   const movedKey = movedIn.map((t) => t.id).join()
   const [movedFiles, setMovedFiles] = useState<Record<string, ThreadFile>>({})
   const [retry, setRetry] = useState(0)
+  // A new set of moved-in threads gets a fresh retry budget.
+  useEffect(() => { setRetry(0) }, [movedKey])
   useEffect(() => {
     const missing = (movedKey ? movedKey.split(',') : []).filter((id) => !movedFiles[id])
     if (!missing.length) return
@@ -62,7 +64,7 @@ export function ForumPage({ forum, crumbs, subforums, threads, page, pages, name
     // its static page.
     // (A file newer than this page's snapshot may already show the move: then it was moderated after
     // the page's snapshot, and still belongs here.)
-    if (!f || !posts || (f.forumId === forum.id && !((f.thread.moderatedAt ?? 0) > ctx.snapshotAt))) return []
+    if (!f || !posts || (f.forumId === forum.id && !((f.thread.moderatedAt ?? 0) > ctx.snapshotAt && f.thread.p.movedToForumId === forum.id))) return []
     return [summarizeThread(t, threadPosts(t, posts, ctx.archive), f.reactions, ctx.archive)]
   })
   const merged = mergeForumThreads([...threads, ...movedSummaries], forum.id, live, lc, page === 1)

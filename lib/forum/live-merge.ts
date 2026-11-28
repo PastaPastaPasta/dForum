@@ -148,7 +148,10 @@ export function newThreads(delta: DeltaDocs, ctx: LiveContext): RawDoc[] {
 export function movedInThreads(delta: DeltaDocs, forumId: string, ctx: LiveContext): RawDoc[] {
   const grouped = postsByThread(delta.posts)
   return delta.threads.filter((t) => t.createdAt <= ctx.snapshotAt && (t.moderatedAt ?? 0) > ctx.snapshotAt
-    && threadForumId(t) === forumId && listableLive(t, grouped.get(t.id) ?? [], delta, ctx.snapshotAt, ctx.archive))
+    && threadForumId(t) === forumId && !isHidden(t)
+    // No evidence (opening post past the load cap): the snapshot's judgement stands — the caller only
+    // lists threads that have a static file, which the snapshot writes for listable threads only.
+    && (Number.isNaN(delta.heads?.[t.id] ?? 0) || listableLive(t, grouped.get(t.id) ?? [], delta, ctx.snapshotAt, ctx.archive)))
 }
 
 /** New posts since the snapshot that may be shown, with their threads. */
