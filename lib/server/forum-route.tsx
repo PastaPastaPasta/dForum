@@ -1,10 +1,10 @@
 import type { ForumView } from '@/lib/forum/types'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { THREADS_PER_PAGE } from '@/lib/forum/types'
+import { LATER_ID_CHARS, THREADS_PER_PAGE } from '@/lib/forum/types'
 import { childForums } from '@/lib/forum/model'
 import { site, forumBySlug, forumFile, memberNames, liveContext } from './site-data'
-import { ForumPage, LATER_ID_CHARS } from '@/components/forum/ForumPage'
+import { ForumPage } from '@/components/forum/ForumPage'
 
 export function forumParams(withPages: boolean) {
   const s = site()

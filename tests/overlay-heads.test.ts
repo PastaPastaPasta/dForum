@@ -201,7 +201,7 @@ describe('overlay tie blocks', () => {
     expect(state.posts.filter((p) => p.id.startsWith('K'))).toHaveLength(1500)
     expect(state.truncated).toBe(false)
   })
-  it('keeps resuming a big tie block when the parked document cannot be read', async () => {
+  it('reads through a big tie block when the cursor document cannot be read, and waits at its end', async () => {
     block()
     store.getDocFails = true
     store.posts.push(doc('ZLATER', 'bob', SNAP + 600_001, { threadId: 'BLK', forumId: 'F', body: 'z' }))
@@ -209,8 +209,53 @@ describe('overlay tie blocks', () => {
     overlay.useLive(SNAP)
     hook.sub?.(() => undefined)
     for (let i = 0; i < 4; i++) await overlay.refreshLive()
-    const state = hook.get?.() as { posts: RawDoc[] }
+    let state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
+    expect(state.posts.filter((p) => p.id.startsWith('K'))).toHaveLength(1500)
+    // Past the block the cursor can't be proven in place: no evidence, so it waits rather than skip.
+    expect(state.truncated).toBe(true)
+    store.getDocFails = false
+    for (let i = 0; i < 2; i++) await overlay.refreshLive()
+    state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
     expect(state.posts.some((p) => p.id === 'ZLATER')).toBe(true)
+    expect(state.truncated).toBe(false)
+  })
+  it('never trusts a page after a moved cursor it could not read', async () => {
+    for (let i = 0; i < 2500; i++) store.posts.push(doc(`K${String(i).padStart(4, '0')}`, 'spam', SNAP + 5000, { threadId: 'BLK', forumId: 'F', body: 'k' }))
+    store.threads.push(doc('BLK', 'spam', SNAP + 1, { forumId: 'F', title: 'block' }))
+    for (let i = 0; i < 50; i++) store.posts.push(doc(`M${String(i).padStart(2, '0')}`, 'bob', SNAP + 6000 + i, { threadId: 'BLK', forumId: 'F', body: 'm' }))
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    await overlay.refreshLive()
+    // The parked post is edited between polls, and reads of it fail for a while.
+    const parked = store.posts.find((d) => d.id === 'K0999') as RawDoc
+    parked.updatedAt = SNAP + 600_000
+    store.posts.push(doc('ZLATER', 'bob', SNAP + 600_001, { threadId: 'BLK', forumId: 'F', body: 'z' }))
+    store.getDocFails = true
+    for (let i = 0; i < 3; i++) await overlay.refreshLive()
+    store.getDocFails = false
+    for (let i = 0; i < 8; i++) await overlay.refreshLive()
+    const state = hook.get?.() as { posts: RawDoc[]; truncated: boolean }
+    expect(state.posts.filter((p) => p.id.startsWith('K'))).toHaveLength(2500)
+    expect(state.posts.filter((p) => p.id.startsWith('M'))).toHaveLength(50)
+    expect(state.truncated).toBe(false)
+  })
+  it('falls back one page, not to the block start, when the cursor document keeps moving', async () => {
+    block()
+    const overlay = await import('@/lib/live/overlay')
+    overlay.useLive(SNAP)
+    hook.sub?.(() => undefined)
+    let polls = 0
+    for (; polls < 20; polls++) {
+      await overlay.refreshLive()
+      if (!(hook.get?.() as { truncated: boolean }).truncated && polls > 0) break
+      // The block's owner edits whichever post readers are parked after.
+      const parked = [...store.posts].filter((d) => d.updatedAt === SNAP + 5000).sort((a, b) => (a.id < b.id ? -1 : 1))[999]
+      if (parked) parked.updatedAt = SNAP + 700_000 + polls
+    }
+    expect(polls).toBeLessThan(6)
+    const state = hook.get?.() as { posts: RawDoc[] }
+    expect(state.posts.filter((p) => p.id.startsWith('K'))).toHaveLength(1500)
   })
   it('re-reads a big overlap once, without reporting truncation, then only asks for newer', async () => {
     block()

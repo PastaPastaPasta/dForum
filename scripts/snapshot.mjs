@@ -152,8 +152,10 @@ async function byValue(sdk, type, field, since) {
   for (;;) {
     let res = await query();
     // Platform places startAfter at the cursor document's value as it is now: if it was edited or
-    // deleted while the page was read, redo the page from the tie value without it.
-    if (tieAfter) {
+    // deleted while the page was read, redo the page from the tie value without it. Values only
+    // increase, so a first result still at the tie value proves the cursor was in place.
+    const first = [...res.values()].find(Boolean);
+    if (tieAfter && !(first && valueOf(toRaw(first)) === from)) {
       const parked = await withRetry(`${type} cursor`, () => sdk.documents.get(CONTRACT_ID, type, tieAfter));
       if (!parked || valueOf(toRaw(parked)) !== from) { tieAfter = undefined; res = await query(); }
     }

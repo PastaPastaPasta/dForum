@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { PenSquare, Archive } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ForumView, ThreadFile, ThreadSummary } from '@/lib/forum/types'
-import { THREADS_PER_PAGE } from '@/lib/forum/types'
+import { LATER_ID_CHARS, THREADS_PER_PAGE } from '@/lib/forum/types'
 import { sortThreadSummaries, summarizeThread, threadPosts } from '@/lib/forum/model'
 import { forumActivity, mergeForumThreads, movedInThreads, toLiveContext, type LiveContextProps } from '@/lib/forum/live-merge'
 import { useLive } from '@/lib/live/overlay'
@@ -16,10 +16,6 @@ import { Breadcrumbs } from '@/components/ui/Breadcrumbs'
 import { Pagination } from '@/components/ui/Pagination'
 import { ThreadList } from './ThreadList'
 import { LastPostCell } from './ForumIndex'
-
-/** Page 1 lists this forum's threads on later static pages by id prefix, to tell a thread moved
- * here since the snapshot from one that was already here. */
-export const LATER_ID_CHARS = 12
 
 export function ForumPage({ forum, crumbs, subforums, threads, page, pages, names, later, ctx }: {
   forum: ForumView

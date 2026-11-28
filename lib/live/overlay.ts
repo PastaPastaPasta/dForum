@@ -42,9 +42,10 @@ function set(next: Partial<LiveState>) {
 
 // Per type and field, the value the next poll starts from. Each poll pages forward by value from
 // its cursor (a busy page continues next poll), so a capped poll never drops the newest changes.
+// `after`: inside a tie block at `at`, the last id of each page read, newest last (a fallback trail).
 // `seen`: the caught-up watermark a capped run started from. `settled`: the overlap below `at` was
 // re-read with nothing new, so the next poll asks only for what is past `at`.
-interface Cursor { at: number; after?: string; capped: boolean; seen?: number; settled?: boolean }
+interface Cursor { at: number; after?: string[]; capped: boolean; seen?: number; settled?: boolean }
 const cursors = new Map<string, Cursor>()
 // Threads whose first posts have been loaded (see refreshLive).
 const headsFetched = new Map<string, number>()
@@ -110,36 +111,48 @@ async function scan(type: string, field: '$updatedAt' | '$moderatedAt') {
   let past = !prev?.capped && !!prev?.settled
   const docs: RawDoc[] = []
   const value = (d: RawDoc) => (field === '$moderatedAt' ? d.moderatedAt : d.updatedAt) ?? 0
-  // The parked id is resolved by Platform against the document as it is now: unless it still has the
-  // parked value before and after each page is read, redo the page from that value without it
-  // (re-reading part of a tie block is harmless; skipping past a moved document is not). A failed
-  // read is no evidence either way; a deleted document makes the query fail and is retried below.
-  const moved = async (id: string) => { const d = await getDoc(type, id).then((x) => x, () => undefined); return d !== undefined && (d === null || value(d) !== from) }
-  let tieAfter: string | undefined = prev?.capped ? prev.after : undefined
-  if (tieAfter && await moved(tieAfter)) tieAfter = undefined
-  const query = () => queryPage(type, { where: [[field, past ? '>' : '>=', from]], orderBy: [[field, 'asc']], startAfter: tieAfter })
+  let trail = prev?.capped ? [...(prev.after ?? [])] : []
+  const query = () => queryPage(type, { where: [[field, past ? '>' : '>=', from]], orderBy: [[field, 'asc']], startAfter: trail[trail.length - 1] })
   let truncated = true
-  for (let i = 0; i < MAX_PAGES; i++) {
-    const after = tieAfter
-    let page = await query().catch((e) => {
-      if (tieAfter && /not found/i.test(String((e as { message?: unknown })?.message ?? e))) { tieAfter = undefined; return query() }
-      throw e
-    })
-    if (after && tieAfter && await moved(after)) { tieAfter = undefined; page = await query() }
+  let stalled = false
+  for (let i = 0; i < MAX_PAGES && !stalled; i++) {
+    let page: Awaited<ReturnType<typeof query>> | undefined
+    // Platform places startAfter at the cursor document's value as it is now. Values only increase,
+    // so a first result still at the tie value proves the cursor was in place; otherwise read the
+    // cursor document. If it moved (or was deleted), fall back to the previous page's end — the
+    // block's start once the trail is empty. If it can't be read, keep the cursor for the next poll.
+    while (!page) {
+      const after = trail[trail.length - 1]
+      const got = await query().catch((e) => {
+        if (after && /not found/i.test(String((e as { message?: unknown })?.message ?? e))) return null
+        throw e
+      })
+      if (!got) { trail.pop(); continue }
+      if (!after || (got.docs.length && value(got.docs[0]) === from)) { page = got; break }
+      const d = await getDoc(type, after).then((x) => x, () => undefined)
+      if (d === undefined) { stalled = true; break }
+      if (d && value(d) === from) page = got
+      else trail.pop()
+    }
+    if (!page) break
     docs.push(...page.docs)
     if (!page.full || !page.docs.length) { truncated = false; break }
     const last = value(page.docs[page.docs.length - 1])
     past = false
-    // A page all of one value: continue inside that tie block (and park at its value, so a resume
-    // can check the parked document still has it).
-    if (last === value(page.docs[0])) { tieAfter = page.last; from = last; continue }
-    tieAfter = undefined
+    // A page all of one value: continue inside that tie block, parked at its value.
+    if (last === value(page.docs[0]) && page.last) {
+      if (last !== from) trail = []
+      trail = [...trail, page.last].slice(-MAX_PAGES)
+      from = last
+      continue
+    }
+    trail = []
     from = last
   }
   const max = docs.reduce((m, d) => Math.max(m, value(d)), prev?.at ?? since)
   const seen = prev?.capped ? prev.seen : prev?.at
   const next: Cursor = truncated
-    ? { at: from, after: tieAfter, capped: true, seen }
+    ? { at: from, after: trail, capped: true, seen }
     : { at: max, capped: false, settled: max === seen }
   // Capped while still re-reading the overlap of an already caught-up scan: nothing new is missing yet,
   // so don't report truncation (it would hide new threads); the next poll resumes from the cursor.

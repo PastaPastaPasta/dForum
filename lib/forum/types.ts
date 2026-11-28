@@ -164,3 +164,6 @@ export const REACTIONS = [
 
 export const POSTS_PER_PAGE = 20
 export const THREADS_PER_PAGE = 30
+/** Page 1 of a forum lists the threads on its later static pages by id prefix of this length, to tell
+ * a thread moved there since the snapshot from one that was already there. */
+export const LATER_ID_CHARS = 10
