@@ -93,7 +93,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   border-radius: 4px;
 }
 
-/* On the navy chrome the focus ring switches to Dash blue to keep its contrast. */
+/* The navy chrome uses the dark palette whatever the theme, so content placed on it (the masthead
+   announcement, the account menu) stays readable; the focus ring switches to Dash blue. */
+.night {
+  --paper: 7 17 36; --sheet: 13 28 56; --sunk: 19 37 70; --rule: 33 55 95;
+  --ink: 231 238 248; --ink-2: 150 169 200; --dash: 92 186 255; --field: 92 114 154;
+}
 .night :is(a, button, input, summary):focus-visible { outline-color: rgb(var(--brand)); }
 
 input::placeholder, textarea::placeholder { color: rgb(var(--ink-2)); opacity: 1; }
@@ -130,7 +135,7 @@ input::placeholder, textarea::placeholder { color: rgb(var(--ink-2)); opacity: 1
   .field:focus { border-color: rgb(var(--dash)); }
   .field:focus-visible { outline: 2px solid rgb(var(--focus)); outline-offset: 1px; }
   .panel { background: rgb(var(--sheet)); border: 1px solid rgb(var(--rule)); border-radius: 10px; }
-  .display { font-family: var(--font-display), var(--font-sans), system-ui, sans-serif; font-weight: 700; letter-spacing: -0.02em; font-variation-settings: 'wdth' 88; }
+  .display { font-family: var(--font-display), var(--font-sans), system-ui, sans-serif; font-weight: 700; letter-spacing: -0.02em; font-variation-settings: 'wdth' 88; overflow-wrap: anywhere; }
   .chip { display: inline-flex; align-items: center; border-radius: 999px; background: rgb(var(--sunk)); padding: 0 0.6rem; font-size: 0.75rem; line-height: 1.375rem; color: rgb(var(--ink-2)); }
   .chip:hover { color: rgb(var(--dash)); }
   /* Paints a band edge to edge from inside the page container, without horizontal overflow. */

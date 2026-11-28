@@ -40,7 +40,7 @@ export default function Members() {
         <div className="panel overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b border-rule text-left text-ink-2">
-              <tr><th className="px-4 py-2 font-medium">Member</th><th className="px-4 py-2 text-right font-medium">Messages</th><th className="hidden px-4 py-2 text-right font-medium sm:table-cell">Threads</th><th className="hidden px-4 py-2 text-right font-medium sm:table-cell">Reactions</th><th className="hidden px-4 py-2 text-right font-medium sm:table-cell">Joined</th></tr>
+              <tr><th className="px-4 py-2 font-medium">Member</th><th className="px-4 py-2 text-right font-medium">Posts</th><th className="hidden px-4 py-2 text-right font-medium sm:table-cell">Threads</th><th className="hidden px-4 py-2 text-right font-medium sm:table-cell">Reactions</th><th className="hidden px-4 py-2 text-right font-medium sm:table-cell">Joined</th></tr>
             </thead>
             <tbody className="divide-y divide-rule">
               {list.slice(0, 200).map((m) => (

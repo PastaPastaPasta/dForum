@@ -66,7 +66,7 @@ export function PostCard({ post, n, threadId, name, member, role, archive, sourc
 
   return (
     <article id={`post-${post.id}`} aria-label={`Post #${n} by ${displayName}`}
-      className="grid scroll-mt-24 grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3.5 px-4 py-5 sm:grid-cols-[2.75rem_minmax(0,1fr)] sm:gap-x-4 sm:px-6">
+      className="grid scroll-mt-24 grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3.5 px-4 py-5 sm:gap-x-4 sm:px-6">
       <h2 id={`h-${post.id}`} className="sr-only">Post #{n} by {displayName}</h2>
       <div data-pagefind-ignore className="pt-0.5">
         {imported ? (

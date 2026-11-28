@@ -63,7 +63,7 @@ export function ProfilePage({ id, file, role, snapshotAt, forumTitles, archive }
           {session?.identityId === id && <Link href="/settings/" className="btn btn-quiet">Edit profile</Link>}
         </div>
         <dl className="grid grid-cols-3 gap-4 text-center sm:w-64">
-          {[['Messages', member.posts], ['Threads', member.threads], ['Reactions', member.reactionsReceived]].map(([l, v]) => (
+          {[['Posts', member.posts], ['Threads', member.threads], ['Reactions', member.reactionsReceived]].map(([l, v]) => (
             <div key={l as string}><dd className="text-xl font-semibold tabnum">{(v as number).toLocaleString('en-US')}</dd><dt className="text-xs text-ink-2">{l}</dt></div>
           ))}
         </dl>

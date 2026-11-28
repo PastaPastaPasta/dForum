@@ -80,7 +80,7 @@ export function Header({ siteName }: { siteName: string }) {
           ))}
         </nav>
         {!onSearch && (
-          <form action="/search/" method="get" role="search" className="ml-auto hidden max-w-xs flex-1 items-center gap-2 rounded-lg border border-white/15 bg-white/[0.07] px-3 focus-within:border-brand focus-within:bg-white/10 sm:flex">
+          <form action="/search/" method="get" role="search" className="ml-auto hidden max-w-xs flex-1 items-center gap-2 rounded-lg border border-white/15 bg-white/[0.07] px-3 focus-within:border-brand focus-within:bg-white/10 focus-within:ring-2 focus-within:ring-brand/60 sm:flex">
             <Search aria-hidden className="h-4 w-4 text-night-ink-2" />
             <input name="q" type="search" placeholder="Search threads and posts" aria-label="Search the forum" className="h-10 min-w-0 flex-1 bg-transparent text-sm text-night-ink outline-none placeholder:!text-night-ink-2 focus-visible:outline-none" />
           </form>

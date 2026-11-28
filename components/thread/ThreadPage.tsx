@@ -366,7 +366,7 @@ export function ThreadPage(props: ThreadPageProps) {
           <ul className="space-y-1.5 border-t border-rule pt-4">
             <li><a href="#main" className="text-dash hover:underline">Back to top</a></li>
             {pages > 1 && page !== pages && <li><Link prefetch={false} href={hrefFor(pages)} className="text-dash hover:underline">Latest replies</Link></li>}
-            {!locked && !forumArchived && <li><a href="#reply" className="text-dash hover:underline">Reply</a></li>}
+            {!locked && !forumArchived && (session || LOGIN_AVAILABLE) && <li><a href="#reply" className="text-dash hover:underline">Reply</a></li>}
             {original && <li><a href={original} rel="nofollow noopener" className="text-dash hover:underline">Original thread</a></li>}
           </ul>
         </div>

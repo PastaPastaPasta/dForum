@@ -13,13 +13,20 @@ function current(): Theme {
 
 export function ThemeToggle({ className = 'btn-ghost' }: { className?: string }) {
   const [theme, setTheme] = useState<Theme | null>(null)
-  useEffect(() => setTheme(current()), [])
+  // The header and the phone menu each hold a toggle: both follow every change.
+  useEffect(() => {
+    const sync = () => setTheme(current())
+    sync()
+    window.addEventListener('dforum:theme', sync)
+    return () => window.removeEventListener('dforum:theme', sync)
+  }, [])
   const next: Theme = theme === 'dark' ? 'light' : 'dark'
   return (
     <button type="button" className={className} aria-label={`Switch to ${next} theme`} onClick={() => {
-      document.documentElement.dataset.theme = next
-      try { localStorage.setItem('dforum:theme', next) } catch { /* storage blocked */ }
-      setTheme(next)
+      const to: Theme = current() === 'dark' ? 'light' : 'dark'
+      document.documentElement.dataset.theme = to
+      try { localStorage.setItem('dforum:theme', to) } catch { /* storage blocked */ }
+      window.dispatchEvent(new Event('dforum:theme'))
     }}>
       {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
     </button>

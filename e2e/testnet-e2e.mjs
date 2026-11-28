@@ -344,6 +344,12 @@ try {
   })
   await step('carol hides the test thread so it leaves the home page', async () => {
     await carol.page.bringToFront()
+    // The console locks itself after 10 idle minutes; the steps above can take that long.
+    if (await carol.page.getByRole('button', { name: 'Unlock console' }).isVisible()) {
+      await carol.page.getByLabel('CRITICAL key (WIF)').fill(carolKey)
+      await carol.page.getByRole('button', { name: 'Unlock console' }).click()
+      await carol.page.getByText(/Signing as/).waitFor({ timeout: 60_000 })
+    }
     await carol.page.getByRole('tab', { name: 'Content' }).click()
     await carol.page.getByLabel('Thread or post link').fill(threadUrl)
     await carol.page.getByRole('button', { name: 'Find' }).click()

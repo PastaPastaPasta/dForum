@@ -11,6 +11,7 @@
 import type { IdentitySigner as IdentitySignerCtor } from '@dashevo/evo-sdk'
 import { getSdk, getSdkClasses } from '@/lib/services/evo-sdk-service'
 import { STALE_NONCE } from '@/lib/services/batch-write'
+import { getDoc } from '@/lib/live/platform'
 import { CONTRACT_ID, NETWORK } from '@/lib/constants'
 import { decodeWif, decodeKeyDataBytes } from '@/lib/auth/decoder'
 import { redactWif } from '@/lib/redact'
@@ -125,18 +126,35 @@ export async function getRoster(force = false): Promise<Roster | null> {
 
 
 /** The SDK caches each identity's nonce. After another client (a second tab, a script) wrote as this
- * moderator the cached nonce is already used and the write is refused, so reload it and try once
- * more. These writes set fixed values, so repeating one that did land changes nothing (warnings add
- * up, so warnUser is left out). */
-async function withNonceRefresh(moderator: ModerationIdentity, write: () => Promise<unknown>): Promise<void> {
+ * moderator, the cached nonce is used up and the write is refused. A stale nonce can also mean an
+ * earlier send of this same write landed, so that is checked first; otherwise the nonce is reloaded
+ * and the write sent once more. Warnings add up, so warnUser is left out. */
+async function withNonceRefresh(moderator: ModerationIdentity, write: () => Promise<unknown>, landed: () => Promise<boolean>): Promise<void> {
   try {
     await write()
   } catch (e) {
     if (!STALE_NONCE.test(String((e as { message?: unknown })?.message ?? e))) throw e
-    const [sdk, { Identifier }] = await Promise.all([getSdk(), import('@dashevo/evo-sdk')])
-    await sdk.wasm.refreshIdentityNonce(Identifier.fromBase58(moderator.identityId))
+    await new Promise((r) => setTimeout(r, 1500))
+    if (await landed().catch(() => false)) return
+    try {
+      const [sdk, { Identifier }] = await Promise.all([getSdk(), import('@dashevo/evo-sdk')])
+      await sdk.wasm.refreshIdentityNonce(Identifier.fromBase58(moderator.identityId))
+    } catch {
+      throw e
+    }
     await write()
   }
+}
+
+/** The document holds `fields` (or, without them, is gone). */
+async function documentIs(type: string, id: string, fields?: Record<string, unknown>): Promise<boolean> {
+  const doc = await getDoc(type, id)
+  if (!fields) return !doc
+  return !!doc && Object.entries(fields).every(([k, v]) => (doc.p[k] ?? null) === (v ?? null))
+}
+
+async function statusIs(identityId: string, check: (s: Awaited<ReturnType<typeof moderationStatus>>) => boolean): Promise<boolean> {
+  return check(await moderationStatus(identityId))
 }
 
 /** A thread lock/unlock, sticky toggle, or modState/modNote change via changeFields. */
@@ -156,7 +174,7 @@ export async function changeDocumentFields(
     fields,
     signer: moderator.signer,
     reason: reasonText ? { text: reasonText } : undefined,
-  }))
+  }), () => documentIs(documentTypeName, documentId, fields))
 }
 
 /** Moderator-delete a document on the contract (thread, post, report, profile). */
@@ -174,7 +192,7 @@ export async function deleteDocument(
     documentId,
     signer: moderator.signer,
     reason: reasonText ? { text: reasonText } : undefined,
-  }))
+  }), () => documentIs(documentTypeName, documentId))
 }
 
 /** Ban an identity on the contract. */
@@ -186,7 +204,7 @@ export async function banUser(moderator: ModerationIdentity, targetIdentityId: s
     identityId: targetIdentityId,
     signer: moderator.signer,
     reason: { text: reasonText },
-  }))
+  }), () => statusIs(targetIdentityId, (st) => st.banned === true))
 }
 
 /** Remove an identity from the banlist. */
@@ -197,7 +215,7 @@ export async function unbanUser(moderator: ModerationIdentity, targetIdentityId:
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
-  }))
+  }), () => statusIs(targetIdentityId, (st) => !st.banned))
 }
 
 /** Suspend an identity until a block time (ms). */
@@ -215,7 +233,7 @@ export async function suspendUser(
     signer: moderator.signer,
     until: untilMs,
     reason: { text: reasonText },
-  }))
+  }), () => statusIs(targetIdentityId, (st) => st.suspendedUntil !== undefined))
 }
 
 /** Remove an identity from the suspension list. */
@@ -226,7 +244,7 @@ export async function unsuspendUser(moderator: ModerationIdentity, targetIdentit
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
-  }))
+  }), () => statusIs(targetIdentityId, (st) => st.suspendedUntil === undefined))
 }
 
 /** Warn an identity (adds a warning; bars nothing). */
@@ -249,7 +267,7 @@ export async function clearWarnings(moderator: ModerationIdentity, targetIdentit
     contractId: CONTRACT_ID,
     identityId: targetIdentityId,
     signer: moderator.signer,
-  }))
+  }), () => statusIs(targetIdentityId, (st) => !st.warnings?.length))
 }
 
 /** Fetch a status page for an identity on the contract. */
