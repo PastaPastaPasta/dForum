@@ -82,6 +82,8 @@ export interface Roster {
   appointed: string[]
   /** 'team' | 'network' | 'none' — from the contract's moderation config. */
   mode: string | null
+  /** The contract has a moderation config, whether or not its type is recognised. */
+  configured: boolean
 }
 
 let rosterCache: { value: Roster; at: number } | null = null
@@ -96,7 +98,9 @@ export async function getRoster(force = false): Promise<Roster | null> {
   const sdk = await getSdk()
   const contract = await sdk.contracts.fetch(CONTRACT_ID)
   if (!contract) return null
-  const j = (contract as unknown as { toJSON?: (v: number) => Record<string, unknown> }).toJSON?.(14) ?? {}
+  const toJSON = (contract as unknown as { toJSON?: (v: number) => Record<string, unknown> }).toJSON
+  if (typeof toJSON !== 'function') throw new Error('contract JSON unavailable')
+  const j = toJSON.call(contract, 14) ?? {}
   const ownerId = typeof j.ownerId === 'string' ? j.ownerId : null
   const mod = (j.config as Record<string, unknown>)?.moderation as Record<string, unknown> | undefined
   const moderators = mod?.moderators as Record<string, unknown> | undefined
@@ -113,7 +117,7 @@ export async function getRoster(force = false): Promise<Roster | null> {
     if (Array.isArray(identities)) interimAppointed = identities.map((x) => String(x))
   }
   const mode = configType === 'appointedModerators' ? 'team' : configType === 'elected' ? 'network' : null
-  const value: Roster = { ownerId, appointed: configType === 'elected' ? interimAppointed : appointed, mode }
+  const value: Roster = { ownerId, appointed: configType === 'elected' ? interimAppointed : appointed, mode, configured: !!mod }
   rosterCache = { value, at: Date.now() }
   return value
 }

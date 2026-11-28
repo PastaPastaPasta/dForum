@@ -72,5 +72,8 @@ export async function moderationEnabled(): Promise<boolean> {
   const { getRoster } = await import('@/lib/services/moderation-service')
   const roster = await getRoster()
   if (!roster) throw new Error('contract not readable')
+  // An unrecognised moderation config fails closed (the poll fails) rather than switching moderation
+  // updates off for every reader.
+  if (roster.mode === null && roster.configured) throw new Error('unrecognised moderation config')
   return roster.mode !== null
 }
