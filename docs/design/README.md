@@ -25,4 +25,4 @@ dForum is a forum whose content, identities and moderation all live on Dash Plat
 - **Reactions are toggles.** There is one row per post and reactor; un-reacting replaces `kind` with 0, which keeps deltas visible.
 - **Archive provenance.** The `orig*` fields are trusted only on documents owned by `forumSettings.archiveOwnerId`. That archivist identity must not be the owner or a moderator, so moderators can still take archive content down.
 - **Static first, live second.** The build reads only the snapshot. In the browser, global "changed since the snapshot" queries update every page.
-- **SDK:** `@dashevo/evo-sdk` 5.1.0-rc.1, pinned. Writes build documents with `Document.fromObject`, with identifiers as raw bytes; contract-bound keys sign batched transitions only.
+- **SDK:** `@dashevo/evo-sdk` 5.1.2, pinned. Writes build documents with `Document.fromObject`, with identifiers as raw bytes; contract-bound keys sign batched transitions only.
