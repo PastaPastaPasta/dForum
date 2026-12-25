@@ -5,7 +5,7 @@
  * CRITICAL key (testnet: identity index 0 of the deployer seed).
  *
  * An optional field set to null in the seed is unset on chain. A field the seed doesn't mention
- * keeps its on-chain value, with a warning.
+ * keeps its on-chain value, with a warning unless another tool manages it.
  *
  * Usage: node scripts/seed-forum.mjs [--network testnet] [--dry-run]
  */
@@ -68,10 +68,11 @@ async function upsert(type, where, orderBy, props) {
 
 async function main() {
 const s = seed.settings;
+const archiveOwnerId = personaId(s.archiveOwnerIndex);
+if (archiveOwnerId === undefined && s.archiveOwnerIndex !== undefined) throw new Error(`archiveOwnerIndex ${s.archiveOwnerIndex}: no such persona in contracts/deployments/${opts.network}.json`);
 const settings = {
   key: s.key, name: s.name, tagline: s.tagline, description: s.description, rules: s.rules, announcement: s.announcement,
-  archiveOwnerId: personaId(s.archiveOwnerIndex),
-  archiveSourceName: s.archiveSourceName, archiveSourceUrl: s.archiveSourceUrl,
+  archiveOwnerId, archiveSourceName: s.archiveSourceName, archiveSourceUrl: s.archiveSourceUrl,
 };
 await upsert('forumSettings', [['key', '==', 'main']], [['key', 'asc']], settings);
 for (const c of seed.categories) {

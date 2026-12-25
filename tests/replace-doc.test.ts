@@ -30,6 +30,7 @@ describe('replaceDoc', () => {
     expect(error.message).toBe('forum doc: replace did not land (last read error: read 10 failed)')
     expect((error.cause as Error).message).toBe('read 10 failed')
     expect(get).toHaveBeenCalledTimes(10)
+    expect(readTimes[9]).toBe(27_000)
     expect(Date.now() - start).toBe(readTimes[9])
   })
 
