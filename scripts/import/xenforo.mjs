@@ -27,6 +27,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { redactWif } from '../lib/redact.mjs';
+import { replaceDoc } from '../lib/replace-doc.mjs';
 import { parseForumPage, parseNodeIndex, parseThreadPage } from '../../lib/import/xf-html.ts';
 import { splitMarkdownByBytes, xfHtmlToMarkdown } from '../../lib/import/to-markdown.ts';
 import { bbcodeToMarkdown } from '../../lib/import/bbcode.ts';
@@ -326,22 +327,6 @@ async function createDoc(ctx, who, type, properties) {
   });
   const created = await sdk.documents.create({ document, identityKey: who.key, signer: who.signer });
   return created?.id?.toBase58?.() ?? document.id.toBase58();
-}
-
-/** Replaces a document and confirms the new revision landed (rc SDKs differ on who bumps it). */
-async function replaceDoc(ctx, who, type, current, properties) {
-  const document = new ctx.sdkMod.Document({
-    properties, documentTypeName: type, dataContractId: ctx.contractId, ownerId: who.identityId,
-    revision: BigInt(current.$revision) + 1n, id: current.$id,
-  });
-  await ctx.sdk.documents.replace({ document, identityKey: who.key, signer: who.signer });
-  // The node answering the read may not have the new block yet: poll before calling it lost.
-  for (let i = 0; i < 10; i++) {
-    const after = await ctx.sdk.documents.get(ctx.contractId, type, current.$id).catch(() => null);
-    if (after && Number(after.toJSON().$revision) > Number(current.$revision)) return;
-    await new Promise((r) => setTimeout(r, 3000));
-  }
-  throw new Error(`${type} ${current.$id}: replace did not land`);
 }
 
 async function findByOrigin(ctx, ownerId, type, origId) {

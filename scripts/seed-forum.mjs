@@ -4,19 +4,27 @@
  * contracts/seed/<network>.json. Idempotent by key/slug/memberId. Signs with the contract owner's
  * CRITICAL key (testnet: identity index 0 of the deployer seed).
  *
+ * An optional field set to null in the seed is unset on chain. A field the seed doesn't mention
+ * keeps its on-chain value, with a warning.
+ *
  * Usage: node scripts/seed-forum.mjs [--network testnet] [--dry-run]
  */
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { Document, EvoSDK, IdentitySigner } from '@dashevo/evo-sdk';
 import { deriveIdentityKeys } from './derive-identities.mjs';
+import { redactWif } from './lib/redact.mjs';
+import { planSeedUpdate, setFields } from './lib/seed-fields.mjs';
 
 const { values: opts } = parseArgs({ options: { network: { type: 'string', default: 'testnet' }, 'dry-run': { type: 'boolean', default: false } } });
 const record = JSON.parse(readFileSync(`contracts/deployments/${opts.network}.json`, 'utf8'));
 const seed = JSON.parse(readFileSync(`contracts/seed/${opts.network}.json`, 'utf8'));
 const contractId = record.contracts.team.contractId;
 const ownerId = record.identity.id;
-const personaId = (index) => (index === 0 ? ownerId : record.personas.find((p) => p.index === index)?.id);
+const personaId = (index) => {
+  if (index === null || index === undefined) return index;
+  return index === 0 ? ownerId : record.personas.find((p) => p.index === index)?.id;
+};
 
 const sdk = EvoSDK.testnetTrusted({ settings: { timeoutMs: 60000, retries: 2 } });
 await sdk.connect();
@@ -36,20 +44,22 @@ async function find(type, where, orderBy) {
 
 async function upsert(type, where, orderBy, props) {
   const existing = await find(type, where, orderBy);
-  if (opts['dry-run']) { console.log(`${existing ? 'update' : 'create'} ${type}`, props.slug ?? props.key ?? props.memberId ?? ''); return existing?.id?.toBase58?.() ?? 'dry'; }
+  const name = props.slug ?? props.key ?? props.memberId ?? '';
+  const cur = existing?.toJSON();
+  const plan = cur && planSeedUpdate(cur, props);
+  if (plan?.unmentioned.length) {
+    const fields = plan.unmentioned.map((k) => (k === 'archiveOwnerId' ? 'archiveOwnerIndex' : k)).join(', ');
+    console.warn(`warning: ${type} ${name}: kept on-chain fields missing from the seed: ${fields} (set to null to unset)`);
+  }
+  if (opts['dry-run']) { console.log(`${existing ? 'update' : 'create'} ${type}`, name); return existing?.id?.toBase58?.() ?? 'dry'; }
   if (existing) {
-    const cur = existing.toJSON();
-    const same = Object.entries(props).every(([k, v]) => JSON.stringify(cur[k]) === JSON.stringify(v));
-    if (same) return String(cur.$id);
-    // Keep fields the seed doesn't set (archived, archiveTrustUntil, …): a re-seed must not reopen
-    // the archive trust window or unarchive forums.
-    const kept = Object.fromEntries(Object.entries(cur).filter(([k, v]) => !k.startsWith('$') && v !== null && v !== undefined));
-    const doc = new Document({ properties: { ...kept, ...props }, documentTypeName: type, dataContractId: contractId, ownerId, revision: BigInt(cur.$revision) + 1n, id: cur.$id });
+    if (!plan.changed) return String(cur.$id);
+    const doc = new Document({ properties: plan.properties, documentTypeName: type, dataContractId: contractId, ownerId, revision: BigInt(cur.$revision) + 1n, id: cur.$id });
     await sdk.documents.replace({ document: doc, identityKey: key, signer });
     console.log(`updated ${type} ${props.slug ?? props.key ?? ''}`);
     return String(cur.$id);
   }
-  const doc = new Document({ properties: props, documentTypeName: type, dataContractId: contractId, ownerId, revision: 1n, entropy: crypto.getRandomValues(new Uint8Array(32)) });
+  const doc = new Document({ properties: setFields(props), documentTypeName: type, dataContractId: contractId, ownerId, revision: 1n, entropy: crypto.getRandomValues(new Uint8Array(32)) });
   const created = await sdk.documents.create({ document: doc, identityKey: key, signer });
   const id = created?.id?.toBase58?.() ?? doc.id.toBase58();
   console.log(`created ${type} ${props.slug ?? props.key ?? ''} → ${id}`);
@@ -58,17 +68,18 @@ async function upsert(type, where, orderBy, props) {
 
 async function main() {
 const s = seed.settings;
-const settings = Object.fromEntries(Object.entries({
+const settings = {
   key: s.key, name: s.name, tagline: s.tagline, description: s.description, rules: s.rules, announcement: s.announcement,
-  archiveOwnerId: s.archiveOwnerIndex !== undefined ? personaId(s.archiveOwnerIndex) : undefined,
+  archiveOwnerId: personaId(s.archiveOwnerIndex),
   archiveSourceName: s.archiveSourceName, archiveSourceUrl: s.archiveSourceUrl,
-}).filter(([, v]) => v !== undefined));
+};
 await upsert('forumSettings', [['key', '==', 'main']], [['key', 'asc']], settings);
 for (const c of seed.categories) {
   const catId = await upsert('category', [['slug', '==', c.slug]], [['slug', 'asc']], { slug: c.slug, title: c.title, description: c.description, sort: c.sort });
   for (const f of c.forums) {
     await upsert('forum', [['slug', '==', f.slug]], [['slug', 'asc']], {
-      categoryId: catId, slug: f.slug, title: f.title, ...(f.description ? { description: f.description } : {}), sort: f.sort, ...(f.archived ? { archived: true } : {}),
+      categoryId: catId, parentForumId: f.parentForumId, slug: f.slug, title: f.title, description: f.description, sort: f.sort,
+      archived: f.archived === false ? undefined : f.archived,
     });
   }
 }
